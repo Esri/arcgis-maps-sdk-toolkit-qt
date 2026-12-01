@@ -391,7 +391,7 @@ std::array<double, 7> ArcGISArViewInterface::hitTestInternal(int x, int y) const
 }
 
 /*!
-  \fn ArRawPtr* ArcGISArViewInterface::arRawPtr() const;
+  \fn template<typename ArRawPtr> ArRawPtr* Esri::ArcGISRuntime::Toolkit::ArcGISArViewInterface::arRawPtr() const
   \brief Returns the internal object used for AR tracking. The available objects depend on
   the platform. Using an invalid template argument will cause a link error. The pointer returned
   by this function can be \c nullptr.
