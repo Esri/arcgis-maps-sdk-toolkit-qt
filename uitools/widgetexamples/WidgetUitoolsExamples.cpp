@@ -15,6 +15,9 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+// Other headers
+#include "NorthArrowDemo.h"
+
 using namespace Esri::ArcGISRuntime;
 
 WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
@@ -29,6 +32,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   componentList->setMinimumWidth(180);
   componentList->addItems(
     QStringList{tr("Basemap Gallery"), tr("Bookmarks View"), tr("Coordinate Conversion"), tr("Floor Filter"), tr("North Arrow"), tr("Overview Map")});
+  componentList->item(4)->setData(Qt::UserRole, true);
 
   auto* demoArea = new QWidget(splitter);
   auto* demoLayout = new QVBoxLayout(demoArea);
@@ -54,7 +58,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   setCentralWidget(splitter);
   resize(1000, 700);
 
-  connect(componentList, &QListWidget::currentItemChanged, this, [this, componentTitle](QListWidgetItem* current)
+  connect(componentList, &QListWidget::currentItemChanged, this, [this, componentTitle, demoPages](QListWidgetItem* current)
   {
     if (!current)
     {
@@ -64,6 +68,19 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     const QString componentName = current->text();
     componentTitle->setText(componentName);
     setWindowTitle(tr("%1 - Widget Uitools Examples").arg(componentName));
+
+    if (current->data(Qt::UserRole).toBool())
+    {
+      if (demoPages->count() == 1)
+      {
+        demoPages->addWidget(new NorthArrowDemo(demoPages));
+      }
+      demoPages->setCurrentIndex(1);
+    }
+    else
+    {
+      demoPages->setCurrentIndex(0);
+    }
   });
   componentList->setCurrentRow(0);
 }

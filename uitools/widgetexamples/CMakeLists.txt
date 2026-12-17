@@ -29,6 +29,8 @@ find_package(ArcGISRuntime ${ARCGIS_RUNTIME_VERSION} CONFIG REQUIRED COMPONENTS 
 
 qt_add_executable(${PROJECT_NAME}
   main.cpp
+  NorthArrowDemo.cpp
+  NorthArrowDemo.h
   WidgetUitoolsExamples.cpp
   WidgetUitoolsExamples.h)
 

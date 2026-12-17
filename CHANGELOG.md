@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-* Added a Widgets example browser scaffold with component navigation and a base map.
+* Added a Widgets example browser with a NorthArrow demo using MapViewWidget.
 
 ## 300.2
 

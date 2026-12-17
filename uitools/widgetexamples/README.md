@@ -1,9 +1,20 @@
 # Widget Uitools Examples
 
 Desktop Qt Widgets example application for the ArcGIS Maps SDK for Qt Toolkit.
-The shell provides a resizable component list and a shared map area. Selecting
-a component updates the heading and window title. Component demos will be added
-separately.
+The shell provides a resizable component list and a map area. Selecting a
+component updates the heading and window title. North Arrow opens a dedicated
+demo; the other five selections currently display a shared base map.
+
+## North Arrow
+
+The demo connects the Widgets Toolkit NorthArrow to a MapViewWidget. Its compass
+tracks map rotation. The Rotation slider changes the heading from 0 to 360
+degrees with a numeric readout, and the up-arrow
+button resets it to north. Double-clicking the compass also resets north.
+The rotation slider and reset button are keyboard accessible.
+
+The demo is created on first selection and retains its map and rotation when
+switching to another component and back.
 
 ## Requirements
 
