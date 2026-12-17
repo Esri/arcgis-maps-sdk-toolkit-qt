@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+* Added a Widgets example browser scaffold with component navigation and a base map.
+
 ## 300.2
 
 * Added `NativeWidget` support to BookmarksView, CoordinateConversion, FloorFilter, NorthArrow, and OverviewMap.

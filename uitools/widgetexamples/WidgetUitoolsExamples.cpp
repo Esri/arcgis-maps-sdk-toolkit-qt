@@ -1,0 +1,71 @@
+#include "WidgetUitoolsExamples.h"
+
+// C++ API headers
+#include "Map.h"
+#include "MapTypes.h"
+#include "MapViewWidget.h"
+
+// Qt headers
+#include <QFont>
+#include <QLabel>
+#include <QListWidget>
+#include <QSplitter>
+#include <QStackedWidget>
+#include <QStringList>
+#include <QVBoxLayout>
+#include <QWidget>
+
+using namespace Esri::ArcGISRuntime;
+
+WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
+  QMainWindow(parent)
+{
+  auto* splitter = new QSplitter(Qt::Horizontal, this);
+  splitter->setChildrenCollapsible(false);
+
+  auto* componentList = new QListWidget(splitter);
+  componentList->setObjectName(QStringLiteral("componentList"));
+  componentList->setAccessibleName(tr("Toolkit components"));
+  componentList->setMinimumWidth(180);
+  componentList->addItems(
+    QStringList{tr("Basemap Gallery"), tr("Bookmarks View"), tr("Coordinate Conversion"), tr("Floor Filter"), tr("North Arrow"), tr("Overview Map")});
+
+  auto* demoArea = new QWidget(splitter);
+  auto* demoLayout = new QVBoxLayout(demoArea);
+  auto* componentTitle = new QLabel(demoArea);
+  componentTitle->setObjectName(QStringLiteral("componentTitle"));
+  componentTitle->setWordWrap(true);
+  QFont titleFont = componentTitle->font();
+  titleFont.setBold(true);
+  componentTitle->setFont(titleFont);
+  demoLayout->addWidget(componentTitle);
+
+  auto* demoPages = new QStackedWidget(demoArea);
+  m_map = new Map(BasemapStyle::ArcGISStreets, this);
+  m_mapWidget = new MapViewWidget(demoPages);
+  m_mapWidget->setAccessibleName(tr("Demo map"));
+  m_mapWidget->setMap(m_map);
+  demoPages->addWidget(m_mapWidget);
+  demoLayout->addWidget(demoPages, 1);
+
+  splitter->setStretchFactor(0, 0);
+  splitter->setStretchFactor(1, 1);
+  splitter->setSizes(QList<int>{220, 780});
+  setCentralWidget(splitter);
+  resize(1000, 700);
+
+  connect(componentList, &QListWidget::currentItemChanged, this, [this, componentTitle](QListWidgetItem* current)
+  {
+    if (!current)
+    {
+      return;
+    }
+
+    const QString componentName = current->text();
+    componentTitle->setText(componentName);
+    setWindowTitle(tr("%1 - Widget Uitools Examples").arg(componentName));
+  });
+  componentList->setCurrentRow(0);
+}
+
+WidgetUitoolsExamples::~WidgetUitoolsExamples() = default;
