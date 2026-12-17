@@ -10,6 +10,10 @@ class NorthArrowDemo : public QWidget
 
 public:
   explicit NorthArrowDemo(QWidget* parent = nullptr);
+
+private:
+  template<typename View>
+  void initializeView(View* view, QWidget* page);
 };
 
 #endif

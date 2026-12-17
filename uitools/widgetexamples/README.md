@@ -7,14 +7,18 @@ demo; the other five selections currently display a shared base map.
 
 ## North Arrow
 
-The demo connects the Widgets Toolkit NorthArrow to a MapViewWidget. Its compass
-tracks map rotation. The Rotation slider changes the heading from 0 to 360
-degrees with a numeric readout, and the up-arrow
+The demo has Map, Global Scene, and Local Scene tabs using MapViewWidget,
+SceneViewWidget, and LocalSceneViewWidget respectively. Each view has a Widgets
+Toolkit NorthArrow that tracks map rotation or scene camera heading.
+The Rotation slider changes the heading from 0 to 360 degrees with a numeric
+readout, and the up-arrow
 button resets it to north. Double-clicking the compass also resets north.
 The rotation slider and reset button are keyboard accessible.
 
-The demo is created on first selection and retains its map and rotation when
-switching to another component and back.
+Each view is created on first selection and retains its viewpoint and rotation
+when switching tabs or navigating to another component and back. Scene heading
+changes preserve the camera's pitch and roll. Slider feedback waits for
+navigation to finish and does not override an active drag.
 
 ## Requirements
 

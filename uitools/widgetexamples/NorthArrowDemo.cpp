@@ -1,9 +1,13 @@
 #include "NorthArrowDemo.h"
 
 // C++ API headers
+#include "LocalSceneViewWidget.h"
 #include "Map.h"
 #include "MapTypes.h"
 #include "MapViewWidget.h"
+#include "Scene.h"
+#include "SceneViewTypes.h"
+#include "SceneViewWidget.h"
 
 // Qt headers
 #include <QHBoxLayout>
@@ -11,6 +15,7 @@
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QStyle>
+#include <QTabWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QtMath>
@@ -27,27 +32,71 @@ NorthArrowDemo::NorthArrowDemo(QWidget* parent) :
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
 
-  auto* mapView = new MapViewWidget(this);
-  mapView->setAccessibleName(tr("North Arrow demo map"));
-  mapView->setMap(new Map(BasemapStyle::ArcGISStreets, mapView));
+  auto* views = new QTabWidget(this);
+  views->setObjectName(QStringLiteral("northArrowViews"));
+  views->setAccessibleName(tr("View mode"));
+  views->addTab(new QWidget(views), tr("Map"));
+  views->addTab(new QWidget(views), tr("Global Scene"));
+  views->addTab(new QWidget(views), tr("Local Scene"));
+  layout->addWidget(views);
+
+  const auto initializePage = [this, views](int index)
+  {
+    QWidget* page = views->widget(index);
+    if (!page || page->layout())
+    {
+      return;
+    }
+
+    if (index == 0)
+    {
+      auto* view = new MapViewWidget(page);
+      view->setAccessibleName(tr("North Arrow demo map"));
+      view->setMap(new Map(BasemapStyle::ArcGISStreets, view));
+      initializeView(view, page);
+    }
+    else if (index == 1)
+    {
+      auto* view = new SceneViewWidget(page);
+      view->setAccessibleName(tr("North Arrow demo global scene"));
+      view->setArcGISScene(new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISStreets, view));
+      initializeView(view, page);
+    }
+    else
+    {
+      auto* view = new LocalSceneViewWidget(page);
+      view->setAccessibleName(tr("North Arrow demo local scene"));
+      view->setArcGISScene(new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISStreets, view));
+      initializeView(view, page);
+    }
+  };
+  connect(views, &QTabWidget::currentChanged, this, initializePage);
+  initializePage(views->currentIndex());
+}
+
+template<typename View>
+void NorthArrowDemo::initializeView(View* view, QWidget* page)
+{
+  view->setMinimumSize(320, 240);
+  auto* layout = new QVBoxLayout(page);
 
   auto* controls = new QHBoxLayout();
-  auto* northArrow = new Toolkit::NorthArrow(this);
+  auto* northArrow = new Toolkit::NorthArrow(page);
   northArrow->setObjectName(QStringLiteral("northArrow"));
   northArrow->setFixedSize(48, 48);
   northArrow->setAccessibleName(tr("North Arrow"));
-  northArrow->setGeoViewWidget(mapView);
+  northArrow->setGeoViewWidget(view);
   controls->addWidget(northArrow);
 
-  auto* rotationLabel = new QLabel(tr("&Rotation"), this);
-  auto* rotation = new QSlider(Qt::Horizontal, this);
+  auto* rotationLabel = new QLabel(tr("&Rotation"), page);
+  auto* rotation = new QSlider(Qt::Horizontal, page);
   rotation->setObjectName(QStringLiteral("mapRotation"));
   rotation->setAccessibleName(tr("Rotation in degrees"));
   rotation->setRange(0, 360);
   rotation->setSingleStep(1);
   rotation->setPageStep(15);
   rotationLabel->setBuddy(rotation);
-  auto* rotationValue = new QLabel(tr("%1 degrees").arg(0), this);
+  auto* rotationValue = new QLabel(tr("%1 degrees").arg(0), page);
   rotationValue->setObjectName(QStringLiteral("rotationValue"));
   rotationValue->setFixedWidth(rotationValue->fontMetrics().horizontalAdvance(tr("%1 degrees").arg(360)));
   rotationValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -55,7 +104,7 @@ NorthArrowDemo::NorthArrowDemo(QWidget* parent) :
   controls->addWidget(rotation, 1);
   controls->addWidget(rotationValue);
 
-  auto* resetNorth = new QToolButton(this);
+  auto* resetNorth = new QToolButton(page);
   resetNorth->setObjectName(QStringLiteral("resetNorth"));
   resetNorth->setIcon(style()->standardIcon(QStyle::SP_ArrowUp));
   resetNorth->setToolTip(tr("Reset to north"));
@@ -68,9 +117,9 @@ NorthArrowDemo::NorthArrowDemo(QWidget* parent) :
     rotationValue->setText(tr("%1 degrees").arg(heading));
     controller->setHeading(heading);
   });
-  const auto synchronizeRotation = [controller, mapView, rotation, rotationValue]()
+  const auto synchronizeRotation = [controller, view, rotation, rotationValue]()
   {
-    if (rotation->isSliderDown() || mapView->isNavigating())
+    if (rotation->isSliderDown() || view->isNavigating())
     {
       return;
     }
@@ -81,12 +130,12 @@ NorthArrowDemo::NorthArrowDemo(QWidget* parent) :
     rotationValue->setText(tr("%1 degrees").arg(heading));
   };
   connect(controller, &Toolkit::NorthArrowController::headingChanged, this, synchronizeRotation);
-  connect(mapView, &MapViewWidget::navigatingChanged, this, synchronizeRotation);
+  connect(view, &View::navigatingChanged, page, synchronizeRotation);
   connect(resetNorth, &QToolButton::clicked, controller, [controller]()
   {
     controller->setHeading(0.0);
   });
 
   layout->addLayout(controls);
-  layout->addWidget(mapView, 1);
+  layout->addWidget(view, 1);
 }

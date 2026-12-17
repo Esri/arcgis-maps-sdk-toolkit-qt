@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-* Added a Widgets example browser with a NorthArrow demo using MapViewWidget.
+* Added a Widgets example browser with a NorthArrow demo using MapViewWidget, SceneViewWidget, and LocalSceneViewWidget.
 
 ## 300.2
 
