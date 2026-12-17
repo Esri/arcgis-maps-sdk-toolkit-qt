@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Added a BasemapGallery Widgets example with map, global scene, and local scene views.
 * Added a Widgets example browser with a NorthArrow demo using MapViewWidget, SceneViewWidget, and LocalSceneViewWidget.
 
 ## 300.2

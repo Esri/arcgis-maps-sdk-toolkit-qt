@@ -16,6 +16,7 @@
 #include <QWidget>
 
 // Other headers
+#include "BasemapGalleryDemo.h"
 #include "NorthArrowDemo.h"
 
 using namespace Esri::ArcGISRuntime;
@@ -32,7 +33,6 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   componentList->setMinimumWidth(180);
   componentList->addItems(
     QStringList{tr("Basemap Gallery"), tr("Bookmarks View"), tr("Coordinate Conversion"), tr("Floor Filter"), tr("North Arrow"), tr("Overview Map")});
-  componentList->item(4)->setData(Qt::UserRole, true);
 
   auto* demoArea = new QWidget(splitter);
   auto* demoLayout = new QVBoxLayout(demoArea);
@@ -58,7 +58,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   setCentralWidget(splitter);
   resize(1000, 700);
 
-  connect(componentList, &QListWidget::currentItemChanged, this, [this, componentTitle, demoPages](QListWidgetItem* current)
+  connect(componentList, &QListWidget::currentItemChanged, this, [this, componentList, componentTitle, demoPages](QListWidgetItem* current)
   {
     if (!current)
     {
@@ -69,18 +69,26 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     componentTitle->setText(componentName);
     setWindowTitle(tr("%1 - Widget Uitools Examples").arg(componentName));
 
-    if (current->data(Qt::UserRole).toBool())
+    int pageIndex = current->data(Qt::UserRole).toInt();
+    if (pageIndex == 0)
     {
-      if (demoPages->count() == 1)
+      QWidget* demo = nullptr;
+      const int row = componentList->row(current);
+      if (row == 0)
       {
-        demoPages->addWidget(new NorthArrowDemo(demoPages));
+        demo = new BasemapGalleryDemo(demoPages);
       }
-      demoPages->setCurrentIndex(1);
+      else if (row == 4)
+      {
+        demo = new NorthArrowDemo(demoPages);
+      }
+      if (demo)
+      {
+        pageIndex = demoPages->addWidget(demo);
+        current->setData(Qt::UserRole, pageIndex);
+      }
     }
-    else
-    {
-      demoPages->setCurrentIndex(0);
-    }
+    demoPages->setCurrentIndex(pageIndex);
   });
   componentList->setCurrentRow(0);
 }

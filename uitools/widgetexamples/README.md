@@ -2,8 +2,23 @@
 
 Desktop Qt Widgets example application for the ArcGIS Maps SDK for Qt Toolkit.
 The shell provides a resizable component list and a map area. Selecting a
-component updates the heading and window title. North Arrow opens a dedicated
-demo; the other five selections currently display a shared base map.
+component updates the heading and window title. Basemap Gallery and North Arrow
+open dedicated demos; the other four selections currently display a shared base
+map.
+
+## Basemap Gallery
+
+Map, Global Scene, and Local Scene tabs each connect a Widgets Toolkit
+BasemapGallery to their own map or scene model. Selecting a gallery item changes
+the corresponding view's basemap. Each tab is created on first selection and
+retains its selected basemap and viewpoint when switching tabs or demos.
+
+The gallery loads developer basemaps from ArcGIS Online and also requests 3D
+basemaps for scene models. Basemap availability depends on the model's spatial
+reference and service access. Gallery counts, portal loading errors, and selected
+basemap loading errors appear below the controls. The existing Toolkit controller
+does not expose basemap-list fetch failures, so those cannot be reported directly
+by this demo.
 
 ## North Arrow
 
