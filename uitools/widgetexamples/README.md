@@ -1,8 +1,14 @@
 # Widget Uitools Examples
 
 Desktop Qt Widgets example application for the ArcGIS Maps SDK for Qt Toolkit.
-The shell provides a resizable component list and a map area. Selecting a
-component updates the heading and window title. Basemap Gallery, Bookmarks View,
+The shell provides a resizable examples pane beside the demo area, with
+40-pixel minimum rows. A fixed header contains the chevron toggle, Examples
+label, and current demo title. The toggle stays in place when the pane is
+hidden and restores its previous width when space permits. Its matching
+chevron icons use the button text color, with tooltips and accessible labels.
+Selecting an example leaves the pane open and updates the heading and window
+title. Switching examples preserves previously created demo pages.
+Basemap Gallery, Bookmarks View,
 Coordinate Conversion, North Arrow, and Overview Map open dedicated demos;
 Floor Filter currently displays a shared base map.
 

@@ -24,11 +24,15 @@
 
 // Qt headers
 #include <QFont>
+#include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QListWidget>
+#include <QPainter>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStringList>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -44,25 +48,61 @@ using namespace Esri::ArcGISRuntime;
 WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   QMainWindow(parent)
 {
-  auto* splitter = new QSplitter(Qt::Horizontal, this);
+  auto* shell = new QWidget(this);
+  auto* shellLayout = new QVBoxLayout(shell);
+  auto* headingLayout = new QHBoxLayout;
+  auto* splitter = new QSplitter(Qt::Horizontal, shell);
   splitter->setChildrenCollapsible(false);
-
   auto* componentList = new QListWidget(splitter);
   componentList->setObjectName(QStringLiteral("componentList"));
-  componentList->setAccessibleName(tr("Toolkit components"));
-  componentList->setMinimumWidth(180);
+  componentList->setAccessibleName(tr("Examples"));
+  componentList->setMinimumWidth(240);
   componentList->addItems(
     QStringList{tr("Basemap Gallery"), tr("Bookmarks View"), tr("Coordinate Conversion"), tr("Floor Filter"), tr("North Arrow"), tr("Overview Map")});
+  for (int row = 0; row < componentList->count(); ++row)
+  {
+    componentList->item(row)->setSizeHint(QSize(0, qMax(40, componentList->fontMetrics().height() + 16)));
+  }
 
   auto* demoArea = new QWidget(splitter);
   auto* demoLayout = new QVBoxLayout(demoArea);
-  auto* componentTitle = new QLabel(demoArea);
+  demoLayout->setContentsMargins(0, 0, 0, 0);
+  auto* examplesButton = new QToolButton(shell);
+  examplesButton->setObjectName(QStringLiteral("componentListToggle"));
+  examplesButton->setText(tr("Hide examples"));
+  examplesButton->setAccessibleName(tr("Hide examples"));
+  examplesButton->setToolTip(tr("Hide examples"));
+  examplesButton->setCheckable(true);
+  examplesButton->setChecked(true);
+  examplesButton->setFocusPolicy(Qt::StrongFocus);
+  examplesButton->setFixedSize(36, 36);
+  examplesButton->setIconSize(QSize(20, 20));
+  examplesButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+  const auto updateToggleIcon = [examplesButton](bool visible)
+  {
+    const QIcon source(visible ? QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/chevrons-left.svg") :
+                                 QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/chevrons-right.svg"));
+    QPixmap pixmap = source.pixmap(examplesButton->iconSize(), examplesButton->devicePixelRatioF());
+    QPainter painter(&pixmap);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(pixmap.rect(), examplesButton->palette().color(QPalette::ButtonText));
+    painter.end();
+    examplesButton->setIcon(QIcon(pixmap));
+  };
+  updateToggleIcon(true);
+  headingLayout->addWidget(examplesButton, 0, Qt::AlignVCenter);
+  auto* examplesTitle = new QLabel(tr("Examples"), shell);
+  headingLayout->addWidget(examplesTitle, 0, Qt::AlignVCenter);
+  headingLayout->addSpacing(16);
+  auto* componentTitle = new QLabel(shell);
   componentTitle->setObjectName(QStringLiteral("componentTitle"));
   componentTitle->setWordWrap(true);
   QFont titleFont = componentTitle->font();
   titleFont.setBold(true);
   componentTitle->setFont(titleFont);
-  demoLayout->addWidget(componentTitle);
+  headingLayout->addWidget(componentTitle, 1, Qt::AlignVCenter);
+  shellLayout->addLayout(headingLayout);
+  shellLayout->addWidget(splitter, 1);
 
   auto* demoPages = new QStackedWidget(demoArea);
   m_map = new Map(BasemapStyle::ArcGISStreets, this);
@@ -74,9 +114,29 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
 
   splitter->setStretchFactor(0, 0);
   splitter->setStretchFactor(1, 1);
-  splitter->setSizes(QList<int>{220, 780});
-  setCentralWidget(splitter);
+  setCentralWidget(shell);
   resize(1000, 700);
+  splitter->setSizes(QList<int>{240, 760});
+
+  connect(examplesButton, &QToolButton::toggled, this,
+          [splitter, componentList, examplesButton, updateToggleIcon, savedWidth = 240](bool visible) mutable
+  {
+    if (visible)
+    {
+      componentList->show();
+      splitter->setSizes(QList<int>{savedWidth, qMax(0, splitter->width() - savedWidth - splitter->handleWidth())});
+    }
+    else
+    {
+      savedWidth = splitter->sizes().first();
+      componentList->hide();
+    }
+    const QString label = visible ? tr("Hide examples") : tr("Show examples");
+    examplesButton->setText(label);
+    examplesButton->setAccessibleName(label);
+    examplesButton->setToolTip(label);
+    updateToggleIcon(visible);
+  });
 
   connect(componentList, &QListWidget::currentItemChanged, this, [this, componentList, componentTitle, demoPages](QListWidgetItem* current)
   {
