@@ -35,6 +35,7 @@
 // Other headers
 #include "BasemapGalleryDemo.h"
 #include "BookmarksViewDemo.h"
+#include "CoordinateConversionDemo.h"
 #include "NorthArrowDemo.h"
 
 using namespace Esri::ArcGISRuntime;
@@ -99,6 +100,10 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
       else if (row == 1)
       {
         demo = new BookmarksViewDemo(demoPages);
+      }
+      else if (row == 2)
+      {
+        demo = new CoordinateConversionDemo(demoPages);
       }
       else if (row == 4)
       {

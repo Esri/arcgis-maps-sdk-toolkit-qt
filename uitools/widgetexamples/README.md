@@ -3,7 +3,7 @@
 Desktop Qt Widgets example application for the ArcGIS Maps SDK for Qt Toolkit.
 The shell provides a resizable component list and a map area. Selecting a
 component updates the heading and window title. Basemap Gallery, Bookmarks View,
-and North Arrow open dedicated demos; the other three selections currently
+Coordinate Conversion, and North Arrow open dedicated demos; the other two selections currently
 display a shared base map.
 
 ## Basemap Gallery
@@ -30,6 +30,26 @@ The web map retains its operational layers and bookmarks. Selecting a bookmark
 navigates the map through the Toolkit BookmarksView. Its viewpoint and selection
 are retained when switching demos. Loading status, bookmark and operational-layer
 counts, and model loading errors appear below the view.
+
+## Coordinate Conversion
+
+Map, Global Scene, and Local Scene tabs use the ArcGIS Community basemap,
+matching the Quick CoordinateConversion example. Each view has an independent
+Widgets Toolkit CoordinateConversion with its standard coordinate formats,
+capture mode, coordinate editing, zoom, flash, and result context menu.
+
+Capture is enabled initially. Selecting a point populates the standard formats
+and updates one red X graphic. Flash uses a separate graphics overlay that fades
+for 750 milliseconds and is then hidden. Both graphics are positioned by the
+SDK renderer, not by QWidget painting over the native view.
+
+Map Zoom to centers the selected point at 1:10,000. Scene Zoom to uses the
+Toolkit controller's camera navigation. Both actions stay disabled until a
+point is selected. Shared Toolkit components are unchanged.
+
+Views are created on first selection and retain their viewpoint and conversion
+state when switching tabs or demos. Model loading errors appear below the view.
+Basemap access uses the application's existing API key environment setting.
 
 ## North Arrow
 

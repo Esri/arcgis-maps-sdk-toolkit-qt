@@ -33,6 +33,8 @@ qt_add_executable(${PROJECT_NAME}
   BasemapGalleryDemo.h
   BookmarksViewDemo.cpp
   BookmarksViewDemo.h
+  CoordinateConversionDemo.cpp
+  CoordinateConversionDemo.h
   NorthArrowDemo.cpp
   NorthArrowDemo.h
   WidgetUitoolsExamples.cpp
