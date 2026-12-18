@@ -31,6 +31,8 @@ qt_add_executable(${PROJECT_NAME}
   main.cpp
   BasemapGalleryDemo.cpp
   BasemapGalleryDemo.h
+  BookmarksViewDemo.cpp
+  BookmarksViewDemo.h
   NorthArrowDemo.cpp
   NorthArrowDemo.h
   WidgetUitoolsExamples.cpp

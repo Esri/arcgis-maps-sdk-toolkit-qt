@@ -29,6 +29,7 @@
 // Qt headers
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QPixmap>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QStyle>
@@ -101,6 +102,7 @@ void NorthArrowDemo::initializeView(View* view, QWidget* page)
   auto* northArrow = new Toolkit::NorthArrow(page);
   northArrow->setObjectName(QStringLiteral("northArrow"));
   northArrow->setFixedSize(48, 48);
+  northArrow->setPixmap(QPixmap(QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/compass.svg")));
   northArrow->setAccessibleName(tr("North Arrow"));
   northArrow->setGeoViewWidget(view);
   controls->addWidget(northArrow);

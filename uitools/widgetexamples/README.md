@@ -2,9 +2,9 @@
 
 Desktop Qt Widgets example application for the ArcGIS Maps SDK for Qt Toolkit.
 The shell provides a resizable component list and a map area. Selecting a
-component updates the heading and window title. Basemap Gallery and North Arrow
-open dedicated demos; the other four selections currently display a shared base
-map.
+component updates the heading and window title. Basemap Gallery, Bookmarks View,
+and North Arrow open dedicated demos; the other three selections currently
+display a shared base map.
 
 ## Basemap Gallery
 
@@ -19,6 +19,17 @@ reference and service access. Gallery counts, portal loading errors, and selecte
 basemap loading errors appear below the controls. The existing Toolkit controller
 does not expose basemap-list fetch failures, so those cannot be reported directly
 by this demo.
+
+## Bookmarks View
+
+This map-only demo uses the same web map as the Quick BookmarksView example:
+ArcGIS Online item `16f1b8ba37b44dc3884afc8d5f454dd2`. Bookmark names and viewpoints
+come from that item rather than a separate hard-coded list.
+
+The web map retains its operational layers and bookmarks. Selecting a bookmark
+navigates the map through the Toolkit BookmarksView. Its viewpoint and selection
+are retained when switching demos. Loading status, bookmark and operational-layer
+counts, and model loading errors appear below the view.
 
 ## North Arrow
 
