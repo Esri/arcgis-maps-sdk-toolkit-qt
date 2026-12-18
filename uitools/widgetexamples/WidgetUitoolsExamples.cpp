@@ -40,6 +40,7 @@
 #include "BasemapGalleryDemo.h"
 #include "BookmarksViewDemo.h"
 #include "CoordinateConversionDemo.h"
+#include "FloorFilterDemo.h"
 #include "NorthArrowDemo.h"
 #include "OverviewMapDemo.h"
 
@@ -165,6 +166,10 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
       else if (row == 2)
       {
         demo = new CoordinateConversionDemo(demoPages);
+      }
+      else if (row == 3)
+      {
+        demo = new FloorFilterDemo(demoPages);
       }
       else if (row == 4)
       {

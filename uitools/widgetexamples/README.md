@@ -8,9 +8,8 @@ hidden and restores its previous width when space permits. Its matching
 chevron icons use the button text color, with tooltips and accessible labels.
 Selecting an example leaves the pane open and updates the heading and window
 title. Switching examples preserves previously created demo pages.
-Basemap Gallery, Bookmarks View,
-Coordinate Conversion, North Arrow, and Overview Map open dedicated demos;
-Floor Filter currently displays a shared base map.
+Basemap Gallery, Bookmarks View, Coordinate Conversion, Floor Filter,
+North Arrow, and Overview Map open dedicated demos.
 
 ## Basemap Gallery
 
@@ -56,6 +55,22 @@ point is selected. Shared Toolkit components are unchanged.
 Views are created on first selection and retain their viewpoint and conversion
 state when switching tabs or demos. Model loading errors appear below the view.
 Basemap access uses the application's existing API key environment setting.
+
+## Floor Filter
+
+This map-only demo uses the same floor-aware web map as the Quick FloorFilter
+example: ArcGIS Online item `f133a698536f44c8884ad81f80b6cfc7`. The Widgets
+Toolkit FloorFilter sits in a 300-by-360 inset at the top-left of the native
+MapViewWidget, with 10-pixel margins.
+
+The existing control provides site and facility filtering, level selection,
+and zoom navigation. Its controller manages floor visibility and automatic
+selection as the map viewpoint changes. The map and selected floor are retained
+when switching examples. Map loading errors appear below the view.
+
+The Widgets FloorFilter Zoom button is connected to its existing controller:
+it targets the selected site on Sites, or the selected facility on Facilities
+and Levels. This fixes the previously unconnected button in the shared widget.
 
 ## North Arrow
 

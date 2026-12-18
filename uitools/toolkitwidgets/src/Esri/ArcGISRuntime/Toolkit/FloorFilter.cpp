@@ -286,6 +286,18 @@ namespace Esri::ArcGISRuntime::Toolkit
         m_controller->setSelectedLevelId(data->modelId());
       }
     });
+
+    connect(m_ui->pushButton, &QPushButton::clicked, this, [this]()
+    {
+      if (m_ui->toolBox->currentIndex() == 0)
+      {
+        m_controller->zoomToSite(m_controller->selectedSiteId());
+      }
+      else
+      {
+        m_controller->zoomToFacility(m_controller->selectedFacilityId());
+      }
+    });
   }
 
   /*!
