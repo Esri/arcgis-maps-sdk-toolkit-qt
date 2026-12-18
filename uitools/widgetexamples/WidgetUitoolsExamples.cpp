@@ -37,6 +37,7 @@
 #include "BookmarksViewDemo.h"
 #include "CoordinateConversionDemo.h"
 #include "NorthArrowDemo.h"
+#include "OverviewMapDemo.h"
 
 using namespace Esri::ArcGISRuntime;
 
@@ -108,6 +109,10 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
       else if (row == 4)
       {
         demo = new NorthArrowDemo(demoPages);
+      }
+      else if (row == 5)
+      {
+        demo = new OverviewMapDemo(demoPages);
       }
       if (demo)
       {

@@ -3,8 +3,8 @@
 Desktop Qt Widgets example application for the ArcGIS Maps SDK for Qt Toolkit.
 The shell provides a resizable component list and a map area. Selecting a
 component updates the heading and window title. Basemap Gallery, Bookmarks View,
-Coordinate Conversion, and North Arrow open dedicated demos; the other two selections currently
-display a shared base map.
+Coordinate Conversion, North Arrow, and Overview Map open dedicated demos;
+Floor Filter currently displays a shared base map.
 
 ## Basemap Gallery
 
@@ -65,6 +65,23 @@ Each view is created on first selection and retains its viewpoint and rotation
 when switching tabs or navigating to another component and back. Scene heading
 changes preserve the camera's pitch and roll. Slider feedback waits for
 navigation to finish and does not override an active drag.
+
+## Overview Map
+
+Map, Global Scene, and Local Scene tabs each connect a Widgets Toolkit
+OverviewMap to their own native view. Like the Quick example, the overview is
+a 300-by-200 inset at the top-left, with 10-pixel margins. The main view uses
+the ArcGIS Community basemap and the overview uses the Toolkit's Topographic
+basemap. Both require the application's existing API key setting.
+
+The Toolkit synchronizes navigation between the inset and main view. A red
+polygon represents the visible map area; scene views use a center crosshair.
+Each tab is created on first selection and retains its state when switching
+tabs or demos. Main model loading errors appear below the view.
+
+Widgets `MapViewToolkit` now selects the native `MapViewWidget`, including the
+OverviewMap inset, so it shares the main view's renderer. Quick builds retain
+their existing `MapQuickView` alias.
 
 ## Requirements
 

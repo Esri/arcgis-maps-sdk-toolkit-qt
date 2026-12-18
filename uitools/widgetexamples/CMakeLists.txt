@@ -37,6 +37,8 @@ qt_add_executable(${PROJECT_NAME}
   CoordinateConversionDemo.h
   NorthArrowDemo.cpp
   NorthArrowDemo.h
+  OverviewMapDemo.cpp
+  OverviewMapDemo.h
   WidgetUitoolsExamples.cpp
   WidgetUitoolsExamples.h)
 
