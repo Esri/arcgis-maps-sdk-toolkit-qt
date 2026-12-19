@@ -177,16 +177,13 @@ namespace Esri::ArcGISRuntime::Toolkit
           return;
         }
 
-        // fetchThumbnailAsync returns a single future, so don't keep attaching continuations
-        // if it's already running
-        auto future = item->fetchThumbnailAsync();
-        if (!future.isRunning())
+        item->fetchThumbnailAsync().then(this, [this, basemap](const QImage&)
         {
-          future.then(this, [this](const QImage&)
+          if (m_basemap == basemap)
           {
-            emit basemapChanged();
-          });
-        }
+            emit thumbnailChanged();
+          }
+        });
       });
     }
     emit basemapChanged();
