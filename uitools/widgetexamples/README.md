@@ -31,6 +31,11 @@ This map-only demo uses the same web map as the Quick BookmarksView example:
 ArcGIS Online item `16f1b8ba37b44dc3884afc8d5f454dd2`. Bookmark names and viewpoints
 come from that item rather than a separate hard-coded list.
 
+Like the Quick example, the BookmarksView sits over the map at the top-left,
+with 10-pixel margins. The inset is 280 pixels wide and fits its bookmark rows,
+up to 240 pixels high, scrolling longer lists rather than consuming the map's
+full height or reserving a separate side pane.
+
 The web map retains its operational layers and bookmarks. Selecting a bookmark
 navigates the map through the Toolkit BookmarksView. Its viewpoint and selection
 are retained when switching demos. Loading status, bookmark and operational-layer
