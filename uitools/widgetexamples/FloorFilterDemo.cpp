@@ -36,6 +36,7 @@ FloorFilterDemo::FloorFilterDemo(QWidget* parent) :
 {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
+
   auto* map = new Map(new PortalItem(QStringLiteral("f133a698536f44c8884ad81f80b6cfc7"), this), this);
   auto* view = new MapViewWidget(this);
   view->setObjectName(QStringLiteral("floorFilterMapView"));
@@ -43,6 +44,7 @@ FloorFilterDemo::FloorFilterDemo(QWidget* parent) :
   view->setMinimumSize(320, 380);
   view->setMap(map);
 
+  // Keep the filter anchored inside the map's upper-left corner.
   auto* filter = new Toolkit::FloorFilter(view);
   filter->setObjectName(QStringLiteral("floorFilter"));
   filter->setAccessibleName(tr("Floor filter"));
@@ -55,11 +57,13 @@ FloorFilterDemo::FloorFilterDemo(QWidget* parent) :
   auto* status = new QLabel(tr("Loading floor-aware map..."), this);
   status->setObjectName(QStringLiteral("floorFilterStatus"));
   status->setWordWrap(true);
+
   connect(map, &Map::doneLoading, this, [status](const Error& error)
   {
     status->setText(error.isEmpty() ? QString{} : tr("Load error: %1").arg(error.message()));
     status->setVisible(!error.isEmpty());
   });
+
   layout->addWidget(view, 1);
   layout->addWidget(status);
 }

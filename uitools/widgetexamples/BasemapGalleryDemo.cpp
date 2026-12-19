@@ -47,6 +47,7 @@ BasemapGalleryDemo::BasemapGalleryDemo(QWidget* parent) :
 {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
+
   auto* views = new QTabWidget(this);
   views->setObjectName(QStringLiteral("basemapGalleryViews"));
   views->setAccessibleName(tr("View mode"));
@@ -55,6 +56,7 @@ BasemapGalleryDemo::BasemapGalleryDemo(QWidget* parent) :
   views->addTab(new QWidget(views), tr("Local Scene"));
   layout->addWidget(views);
 
+  // Create each native view only when its tab is first selected.
   const auto initializePage = [this, views](int index)
   {
     QWidget* page = views->widget(index);
@@ -97,15 +99,19 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
 {
   view->setMinimumSize(320, 240);
   auto* layout = new QVBoxLayout(page);
+
   auto* splitter = new QSplitter(Qt::Horizontal, page);
   splitter->setChildrenCollapsible(false);
+
   auto* galleryPanel = new QWidget(splitter);
   auto* galleryLayout = new QVBoxLayout(galleryPanel);
   galleryLayout->setContentsMargins(0, 0, 0, 0);
+
   auto* gallery = new Toolkit::BasemapGallery(model, galleryPanel);
   gallery->setObjectName(QStringLiteral("basemapGallery"));
   gallery->setAccessibleName(tr("Available basemaps"));
   gallery->setMinimumWidth(420);
+
   auto* listView = gallery->findChild<QListView*>();
   if (listView)
   {
@@ -114,11 +120,13 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
     listView->setWordWrap(false);
     listView->setSpacing(4);
   }
+
   auto* galleryStatus = new QLabel(tr("Loading basemaps..."), galleryPanel);
   galleryStatus->setWordWrap(true);
   galleryStatus->setObjectName(QStringLiteral("galleryStatus"));
   galleryLayout->addWidget(gallery, 1);
   galleryLayout->addWidget(galleryStatus);
+
   splitter->addWidget(view);
   splitter->setStretchFactor(0, 0);
   splitter->setStretchFactor(1, 1);
@@ -127,6 +135,7 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
   auto* modelStatus = new QLabel(page);
   modelStatus->setObjectName(QStringLiteral("basemapStatus"));
   modelStatus->setWordWrap(true);
+
   auto* controller = gallery->controller();
   connect(controller, &Toolkit::BasemapGalleryController::basemapsChanged, page, [controller, galleryStatus]()
   {
@@ -141,8 +150,12 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
     }
   });
 
-  const auto watchBasemap = [model, modelStatus, page]()
+  auto watchBasemap = [model, modelStatus, page, loadConnection = QMetaObject::Connection{}]() mutable
   {
+    // Only the selected basemap should update this page's load status.
+    disconnect(loadConnection);
+    loadConnection = {};
+
     Basemap* basemap = model->basemap();
     modelStatus->setText(tr("Loading basemap..."));
     if (!basemap)
@@ -150,12 +163,14 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
       modelStatus->setText(tr("No basemap selected."));
       return;
     }
+
     const auto updateStatus = [model, modelStatus, basemap]()
     {
       if (model->basemap() != basemap)
       {
         return;
       }
+
       const Error error = basemap->loadError();
       if (!error.isEmpty())
       {
@@ -166,11 +181,13 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
         modelStatus->clear();
       }
     };
-    connect(basemap, &Basemap::doneLoading, page, updateStatus);
+    loadConnection = connect(basemap, &Basemap::doneLoading, page, updateStatus);
     updateStatus();
   };
-  connect(model, &Model::basemapChanged, page, watchBasemap);
+  // Install the handler after initialization so its copy retains the first connection.
   watchBasemap();
+  connect(model, &Model::basemapChanged, page, watchBasemap);
+
   layout->addWidget(splitter, 1);
   layout->addWidget(modelStatus);
 }

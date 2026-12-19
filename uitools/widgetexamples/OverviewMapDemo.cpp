@@ -42,6 +42,7 @@ OverviewMapDemo::OverviewMapDemo(QWidget* parent) :
 {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
+
   auto* views = new QTabWidget(this);
   views->setObjectName(QStringLiteral("overviewMapViews"));
   views->setAccessibleName(tr("View mode"));
@@ -55,6 +56,8 @@ OverviewMapDemo::OverviewMapDemo(QWidget* parent) :
     view->setObjectName(QStringLiteral("overviewMapMainView"));
     view->setMinimumSize(320, 240);
     auto* pageLayout = new QVBoxLayout(page);
+
+    // The overview follows the main view while remaining anchored in its corner.
     auto* overview = new Toolkit::OverviewMap(view);
     overview->setObjectName(QStringLiteral("overviewMap"));
     overview->setAccessibleName(tr("Overview map"));
@@ -66,14 +69,18 @@ OverviewMapDemo::OverviewMapDemo(QWidget* parent) :
     auto* status = new QLabel(tr("Loading basemap..."), page);
     status->setObjectName(QStringLiteral("overviewMapStatus"));
     status->setWordWrap(true);
+
     connect(model, &GeoModel::doneLoading, page, [status](const Error& error)
     {
       status->setText(error.isEmpty() ? QString{} : tr("Load error: %1").arg(error.message()));
       status->setVisible(!error.isEmpty());
     });
+
     pageLayout->addWidget(view, 1);
     pageLayout->addWidget(status);
   };
+
+  // Create each native view only when its tab is first selected.
   const auto initializePage = [views, initializeView](int index)
   {
     QWidget* page = views->widget(index);
@@ -81,6 +88,7 @@ OverviewMapDemo::OverviewMapDemo(QWidget* parent) :
     {
       return;
     }
+
     if (index == 0)
     {
       auto* view = new MapViewWidget(page);

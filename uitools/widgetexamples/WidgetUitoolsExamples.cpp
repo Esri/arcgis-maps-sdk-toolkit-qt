@@ -16,11 +16,6 @@
 
 #include "WidgetUitoolsExamples.h"
 
-// C++ API headers
-#include "Map.h"
-#include "MapTypes.h"
-#include "MapViewWidget.h"
-
 // Qt headers
 #include <QFont>
 #include <QHBoxLayout>
@@ -35,6 +30,9 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+// std headers
+#include <algorithm>
+
 // Other headers
 #include "BasemapGalleryDemo.h"
 #include "BookmarksViewDemo.h"
@@ -42,8 +40,6 @@
 #include "FloorFilterDemo.h"
 #include "NorthArrowDemo.h"
 #include "OverviewMapDemo.h"
-
-using namespace Esri::ArcGISRuntime;
 
 WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   QMainWindow(parent)
@@ -53,6 +49,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   auto* headingLayout = new QHBoxLayout;
   auto* splitter = new QSplitter(Qt::Horizontal, shell);
   splitter->setChildrenCollapsible(false);
+
   auto* componentList = new QListWidget(splitter);
   componentList->setObjectName(QStringLiteral("componentList"));
   componentList->setAccessibleName(tr("Examples"));
@@ -61,12 +58,13 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     QStringList{tr("Basemap Gallery"), tr("Bookmarks View"), tr("Coordinate Conversion"), tr("Floor Filter"), tr("North Arrow"), tr("Overview Map")});
   for (int row = 0; row < componentList->count(); ++row)
   {
-    componentList->item(row)->setSizeHint(QSize(0, qMax(40, componentList->fontMetrics().height() + 16)));
+    componentList->item(row)->setSizeHint(QSize(0, (std::max)(40, componentList->fontMetrics().height() + 16)));
   }
 
   auto* demoArea = new QWidget(splitter);
   auto* demoLayout = new QVBoxLayout(demoArea);
   demoLayout->setContentsMargins(0, 0, 0, 0);
+
   auto* examplesButton = new QToolButton(shell);
   examplesButton->setObjectName(QStringLiteral("componentListToggle"));
   examplesButton->setText(tr("Hide examples"));
@@ -78,6 +76,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   examplesButton->setFixedSize(36, 36);
   examplesButton->setIconSize(QSize(20, 20));
   examplesButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
+
   const auto updateToggleIcon = [examplesButton](bool visible)
   {
     const QIcon source(visible ? QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/chevrons-left.svg") :
@@ -91,25 +90,26 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   };
   updateToggleIcon(true);
   headingLayout->addWidget(examplesButton, 0, Qt::AlignVCenter);
+
   auto* examplesTitle = new QLabel(tr("Examples"), shell);
   headingLayout->addWidget(examplesTitle, 0, Qt::AlignVCenter);
   headingLayout->addSpacing(16);
+
   auto* componentTitle = new QLabel(shell);
   componentTitle->setObjectName(QStringLiteral("componentTitle"));
   componentTitle->setWordWrap(true);
+
   QFont titleFont = componentTitle->font();
   titleFont.setBold(true);
   componentTitle->setFont(titleFont);
   headingLayout->addWidget(componentTitle, 1, Qt::AlignVCenter);
+
   shellLayout->addLayout(headingLayout);
   shellLayout->addWidget(splitter, 1);
 
   auto* demoPages = new QStackedWidget(demoArea);
-  m_map = new Map(BasemapStyle::ArcGISStreets, this);
-  m_mapWidget = new MapViewWidget(demoPages);
-  m_mapWidget->setAccessibleName(tr("Demo map"));
-  m_mapWidget->setMap(m_map);
-  demoPages->addWidget(m_mapWidget);
+  // Reserve page zero for items whose demos have not been created yet.
+  demoPages->addWidget(new QWidget(demoPages));
   demoLayout->addWidget(demoPages, 1);
 
   splitter->setStretchFactor(0, 0);
@@ -124,13 +124,14 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     if (visible)
     {
       componentList->show();
-      splitter->setSizes(QList<int>{savedWidth, qMax(0, splitter->width() - savedWidth - splitter->handleWidth())});
+      splitter->setSizes(QList<int>{savedWidth, (std::max)(0, splitter->width() - savedWidth - splitter->handleWidth())});
     }
     else
     {
       savedWidth = splitter->sizes().first();
       componentList->hide();
     }
+
     const QString label = visible ? tr("Hide examples") : tr("Show examples");
     examplesButton->setText(label);
     examplesButton->setAccessibleName(label);
@@ -149,6 +150,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     componentTitle->setText(componentName);
     setWindowTitle(tr("%1 - Widget Uitools Examples").arg(componentName));
 
+    // Create each demo on first selection and retain its state on later visits.
     int pageIndex = current->data(Qt::UserRole).toInt();
     if (pageIndex == 0)
     {
@@ -178,14 +180,17 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
       {
         demo = new OverviewMapDemo(demoPages);
       }
+
       if (demo)
       {
         pageIndex = demoPages->addWidget(demo);
         current->setData(Qt::UserRole, pageIndex);
       }
     }
+
     demoPages->setCurrentIndex(pageIndex);
   });
+
   componentList->setCurrentRow(0);
 }
 

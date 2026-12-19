@@ -44,6 +44,7 @@
 #include <QVBoxLayout>
 #include <QVariantAnimation>
 
+// std headers
 #include <type_traits>
 
 // Other headers
@@ -58,6 +59,7 @@ CoordinateConversionDemo::CoordinateConversionDemo(QWidget* parent) :
 {
   auto* layout = new QVBoxLayout(this);
   layout->setContentsMargins(0, 0, 0, 0);
+
   auto* views = new QTabWidget(this);
   views->setObjectName(QStringLiteral("coordinateConversionViews"));
   views->setAccessibleName(tr("View mode"));
@@ -66,141 +68,15 @@ CoordinateConversionDemo::CoordinateConversionDemo(QWidget* parent) :
   views->addTab(new QWidget(views), tr("Local Scene"));
   layout->addWidget(views);
 
-  const auto initializeView = [](auto* view, GeoModel* model, QWidget* page)
-  {
-    view->setMinimumSize(320, 240);
-    auto* pageLayout = new QVBoxLayout(page);
-    auto* instruction = new QLabel(tr("With Capture enabled, click the map or scene to capture coordinates."), page);
-    instruction->setObjectName(QStringLiteral("coordinateConversionInstruction"));
-    instruction->setAlignment(Qt::AlignCenter);
-    instruction->setWordWrap(true);
-    pageLayout->addWidget(instruction);
-    auto* splitter = new QSplitter(Qt::Horizontal, page);
-    splitter->setChildrenCollapsible(false);
-    auto* conversion = new Toolkit::CoordinateConversion(splitter);
-    conversion->setObjectName(QStringLiteral("coordinateConversion"));
-    conversion->setAccessibleName(tr("Coordinate conversion"));
-    splitter->addWidget(view);
-    conversion->setGeoViewWidget(view);
-    auto* controller = conversion->controller();
-
-    auto* flashOverlay = new GraphicsOverlay(view);
-    auto* flashSymbol = new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Circle, conversion->palette().highlight().color(), 16, flashOverlay);
-    auto* flashGraphic = new Graphic(flashOverlay);
-    flashGraphic->setSymbol(flashSymbol);
-    flashOverlay->graphics()->append(flashGraphic);
-    flashOverlay->setVisible(false);
-    view->graphicsOverlays()->append(flashOverlay);
-
-    auto* selectionOverlay = new GraphicsOverlay(view);
-    auto* selectionSymbol = new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::X, Qt::red, 12, selectionOverlay);
-    auto* selection = new Graphic(selectionOverlay);
-    selection->setSymbol(selectionSymbol);
-    selection->setVisible(false);
-    selectionOverlay->graphics()->append(selection);
-    view->graphicsOverlays()->append(selectionOverlay);
-
-    auto* flashAnimation = new QVariantAnimation(page);
-    flashAnimation->setDuration(750);
-    flashAnimation->setStartValue(0.0);
-    flashAnimation->setKeyValueAt(0.5, 1.0);
-    flashAnimation->setEndValue(0.0);
-    connect(flashAnimation, &QVariantAnimation::valueChanged, page, [flashOverlay](const QVariant& value)
-    {
-      flashOverlay->setOpacity(value.toFloat());
-    });
-    connect(flashAnimation, &QVariantAnimation::finished, page, [flashOverlay]()
-    {
-      flashOverlay->setVisible(false);
-    });
-
-    connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, page,
-            [controller, selection, flashGraphic, flashOverlay, flashAnimation, initialized = false](const Point& point) mutable
-    {
-      flashAnimation->stop();
-      flashOverlay->setVisible(false);
-      selection->setGeometry(point);
-      selection->setVisible(!point.isEmpty());
-      flashGraphic->setGeometry(point);
-      if (initialized || point.isEmpty())
-      {
-        return;
-      }
-      initialized = true;
-      for (int index = 0; index < controller->coordinateFormats()->rowCount(); ++index)
-      {
-        controller->addNewCoordinateResultForOption(controller->getOption(index));
-      }
-    });
-    if (auto* capture = conversion->findChild<QCheckBox*>(QStringLiteral("captureMode")))
-    {
-      capture->setChecked(true);
-    }
-    if (auto* flash = conversion->findChild<QPushButton*>(QStringLiteral("flash")))
-    {
-      flash->setEnabled(false);
-      disconnect(flash, &QPushButton::clicked, conversion, nullptr);
-      connect(flash, &QPushButton::clicked, page, [controller, flashOverlay, flashAnimation]()
-      {
-        if (!controller->currentPoint().isEmpty())
-        {
-          flashAnimation->stop();
-          flashOverlay->setOpacity(0);
-          flashOverlay->setVisible(true);
-          flashAnimation->start();
-        }
-      });
-      connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, flash, [flash](const Point& point)
-      {
-        flash->setEnabled(!point.isEmpty());
-      });
-    }
-    if (auto* zoom = conversion->findChild<QPushButton*>(QStringLiteral("zoomTo")))
-    {
-      zoom->setEnabled(false);
-      disconnect(zoom, &QPushButton::clicked, controller, nullptr);
-      connect(zoom, &QPushButton::clicked, page, [controller, view]()
-      {
-        if (controller->currentPoint().isEmpty())
-        {
-          return;
-        }
-        if constexpr (std::is_same_v<std::remove_pointer_t<decltype(view)>, MapViewWidget>)
-        {
-          auto future = view->setViewpointAsync(Viewpoint(controller->currentPoint(), 10000), 1.0);
-          Q_UNUSED(future)
-        }
-        else
-        {
-          controller->zoomToCurrentPoint();
-        }
-      });
-      connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, zoom, [zoom](const Point& point)
-      {
-        zoom->setEnabled(!point.isEmpty());
-      });
-    }
-    splitter->setStretchFactor(0, 0);
-    splitter->setStretchFactor(1, 1);
-    splitter->setSizes(QList<int>{320, 560});
-    auto* status = new QLabel(tr("Loading basemap..."), page);
-    status->setObjectName(QStringLiteral("coordinateConversionStatus"));
-    status->setWordWrap(true);
-    connect(model, &GeoModel::doneLoading, page, [status](const Error& error)
-    {
-      status->setText(error.isEmpty() ? QString{} : tr("Load error: %1").arg(error.message()));
-      status->setVisible(!error.isEmpty());
-    });
-    pageLayout->addWidget(splitter, 1);
-    pageLayout->addWidget(status);
-  };
-  const auto initializePage = [views, initializeView](int index)
+  // Defer native view creation until its tab is first selected.
+  const auto initializePage = [this, views](int index)
   {
     QWidget* page = views->widget(index);
     if (!page || page->layout())
     {
       return;
     }
+
     if (index == 0)
     {
       auto* view = new MapViewWidget(page);
@@ -228,4 +104,167 @@ CoordinateConversionDemo::CoordinateConversionDemo(QWidget* parent) :
   };
   connect(views, &QTabWidget::currentChanged, this, initializePage);
   initializePage(0);
+}
+
+template<typename View>
+void CoordinateConversionDemo::initializeView(View* view, GeoModel* model, QWidget* page)
+{
+  view->setMinimumSize(320, 240);
+  auto* pageLayout = new QVBoxLayout(page);
+
+  auto* instruction = new QLabel(tr("With Capture enabled, click the map or scene to capture coordinates."), page);
+  instruction->setObjectName(QStringLiteral("coordinateConversionInstruction"));
+  instruction->setAlignment(Qt::AlignCenter);
+  instruction->setWordWrap(true);
+  pageLayout->addWidget(instruction);
+
+  auto* splitter = new QSplitter(Qt::Horizontal, page);
+  splitter->setChildrenCollapsible(false);
+
+  auto* conversion = new Toolkit::CoordinateConversion(splitter);
+  conversion->setObjectName(QStringLiteral("coordinateConversion"));
+  conversion->setAccessibleName(tr("Coordinate conversion"));
+  splitter->addWidget(view);
+  conversion->setGeoViewWidget(view);
+
+  setupPointFeedback(view, conversion, page);
+  setupZoom(view, conversion, page);
+
+  splitter->setStretchFactor(0, 0);
+  splitter->setStretchFactor(1, 1);
+  splitter->setSizes(QList<int>{320, 560});
+
+  auto* status = new QLabel(tr("Loading basemap..."), page);
+  status->setObjectName(QStringLiteral("coordinateConversionStatus"));
+  status->setWordWrap(true);
+
+  connect(model, &GeoModel::doneLoading, page, [status](const Error& error)
+  {
+    status->setText(error.isEmpty() ? QString{} : tr("Load error: %1").arg(error.message()));
+    status->setVisible(!error.isEmpty());
+  });
+
+  pageLayout->addWidget(splitter, 1);
+  pageLayout->addWidget(status);
+}
+
+template<typename View>
+void CoordinateConversionDemo::setupPointFeedback(View* view, Toolkit::CoordinateConversion* conversion, QWidget* page)
+{
+  auto* controller = conversion->controller();
+
+  // Render the flash in the native view instead of using a QWidget overlay.
+  auto* flashOverlay = new GraphicsOverlay(view);
+  auto* flashSymbol = new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Circle, conversion->palette().highlight().color(), 16, flashOverlay);
+  auto* flashGraphic = new Graphic(flashOverlay);
+  flashGraphic->setSymbol(flashSymbol);
+  flashOverlay->graphics()->append(flashGraphic);
+  flashOverlay->setVisible(false);
+  view->graphicsOverlays()->append(flashOverlay);
+
+  auto* selectionOverlay = new GraphicsOverlay(view);
+  auto* selectionSymbol = new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::X, Qt::red, 12, selectionOverlay);
+  auto* selection = new Graphic(selectionOverlay);
+  selection->setSymbol(selectionSymbol);
+  selection->setVisible(false);
+  selectionOverlay->graphics()->append(selection);
+  view->graphicsOverlays()->append(selectionOverlay);
+
+  auto* flashAnimation = new QVariantAnimation(page);
+  constexpr int flashDurationMilliseconds = 750;
+  flashAnimation->setDuration(flashDurationMilliseconds);
+  flashAnimation->setStartValue(0.0);
+  flashAnimation->setKeyValueAt(0.5, 1.0);
+  flashAnimation->setEndValue(0.0);
+
+  connect(flashAnimation, &QVariantAnimation::valueChanged, page, [flashOverlay](const QVariant& value)
+  {
+    flashOverlay->setOpacity(value.toFloat());
+  });
+  connect(flashAnimation, &QVariantAnimation::finished, page, [flashOverlay]()
+  {
+    flashOverlay->setVisible(false);
+  });
+
+  connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, page,
+          [controller, selection, flashGraphic, flashOverlay, flashAnimation, initialized = false](const Point& point) mutable
+  {
+    flashAnimation->stop();
+    flashOverlay->setVisible(false);
+    selection->setGeometry(point);
+    selection->setVisible(!point.isEmpty());
+    flashGraphic->setGeometry(point);
+
+    // Add each coordinate format once, after the first valid captured point.
+    if (initialized || point.isEmpty())
+    {
+      return;
+    }
+    initialized = true;
+    for (int index = 0; index < controller->coordinateFormats()->rowCount(); ++index)
+    {
+      controller->addNewCoordinateResultForOption(controller->getOption(index));
+    }
+  });
+
+  if (auto* capture = conversion->findChild<QCheckBox*>(QStringLiteral("captureMode")))
+  {
+    capture->setChecked(true);
+  }
+
+  // Replace the toolkit flash connection so only the native overlay animates.
+  if (auto* flash = conversion->findChild<QPushButton*>(QStringLiteral("flash")))
+  {
+    flash->setEnabled(false);
+    disconnect(flash, &QPushButton::clicked, conversion, nullptr);
+    connect(flash, &QPushButton::clicked, page, [controller, flashOverlay, flashAnimation]()
+    {
+      if (!controller->currentPoint().isEmpty())
+      {
+        flashAnimation->stop();
+        flashOverlay->setOpacity(0);
+        flashOverlay->setVisible(true);
+        flashAnimation->start();
+      }
+    });
+    connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, flash, [flash](const Point& point)
+    {
+      flash->setEnabled(!point.isEmpty());
+    });
+  }
+}
+
+template<typename View>
+void CoordinateConversionDemo::setupZoom(View* view, Toolkit::CoordinateConversion* conversion, QWidget* page)
+{
+  auto* controller = conversion->controller();
+
+  // Use a fixed map scale for point zoom; retain controller navigation for scenes.
+  if (auto* zoom = conversion->findChild<QPushButton*>(QStringLiteral("zoomTo")))
+  {
+    zoom->setEnabled(false);
+    disconnect(zoom, &QPushButton::clicked, controller, nullptr);
+    connect(zoom, &QPushButton::clicked, page, [controller, view]()
+    {
+      if (controller->currentPoint().isEmpty())
+      {
+        return;
+      }
+
+      if constexpr (std::is_same_v<std::remove_pointer_t<decltype(view)>, MapViewWidget>)
+      {
+        constexpr double pointZoomScale = 10000.0;
+        auto future = view->setViewpointAsync(Viewpoint(controller->currentPoint(), pointZoomScale), 1.0);
+        Q_UNUSED(future)
+      }
+      else
+      {
+        controller->zoomToCurrentPoint();
+      }
+    });
+    connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, zoom, [zoom](const Point& point)
+    {
+      zoom->setEnabled(!point.isEmpty());
+    });
+  }
 }

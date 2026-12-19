@@ -57,6 +57,7 @@ NorthArrowDemo::NorthArrowDemo(QWidget* parent) :
   views->addTab(new QWidget(views), tr("Local Scene"));
   layout->addWidget(views);
 
+  // Create each native view only when its tab is first selected.
   const auto initializePage = [this, views](int index)
   {
     QWidget* page = views->widget(index);
@@ -98,6 +99,7 @@ void NorthArrowDemo::initializeView(View* view, QWidget* page)
   auto* layout = new QVBoxLayout(page);
 
   auto* controls = new QHBoxLayout();
+
   auto* northArrow = new Toolkit::NorthArrow(page);
   northArrow->setObjectName(QStringLiteral("northArrow"));
   northArrow->setFixedSize(48, 48);
@@ -114,6 +116,7 @@ void NorthArrowDemo::initializeView(View* view, QWidget* page)
   rotation->setSingleStep(1);
   rotation->setPageStep(15);
   rotationLabel->setBuddy(rotation);
+
   auto* rotationValue = new QLabel(tr("%1 degrees").arg(0), page);
   rotationValue->setObjectName(QStringLiteral("rotationValue"));
   rotationValue->setFixedWidth(rotationValue->fontMetrics().horizontalAdvance(tr("%1 degrees").arg(360)));
@@ -135,6 +138,8 @@ void NorthArrowDemo::initializeView(View* view, QWidget* page)
     rotationValue->setText(tr("%1 degrees").arg(heading));
     controller->setHeading(heading);
   });
+
+  // Avoid feeding view updates back into the slider during user navigation.
   const auto synchronizeRotation = [controller, view, rotation, rotationValue]()
   {
     if (rotation->isSliderDown() || view->isNavigating())
@@ -149,6 +154,7 @@ void NorthArrowDemo::initializeView(View* view, QWidget* page)
   };
   connect(controller, &Toolkit::NorthArrowController::headingChanged, this, synchronizeRotation);
   connect(view, &View::navigatingChanged, page, synchronizeRotation);
+
   connect(resetNorth, &QToolButton::clicked, controller, [controller]()
   {
     controller->setHeading(0.0);
