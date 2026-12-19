@@ -28,7 +28,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 {
   using SceneViewToolkit = SceneGraphicsView;
   using LocalSceneViewToolkit = LocalSceneViewWidget;
-  using MapViewToolkit = MapViewWidget;
+  using MapViewToolkit = MapGraphicsView;
   using SceneWidgetToolkit = SceneViewWidget;
   using MapWidgetToolkit = MapViewWidget;
 } // namespace Esri::ArcGISRuntime::Toolkit

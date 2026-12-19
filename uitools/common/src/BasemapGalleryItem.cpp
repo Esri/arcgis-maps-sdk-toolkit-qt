@@ -30,6 +30,7 @@
 
 // Qt headers
 #include <QFuture>
+#include <QFutureWatcher>
 #include <QIcon>
 
 #ifdef CPP_ARCGISRUNTIME_TOOLKIT
@@ -176,13 +177,17 @@ namespace Esri::ArcGISRuntime::Toolkit
           return;
         }
 
-        item->fetchThumbnailAsync().then(this, [this, basemap](const QImage&)
+        // Observe completion without replacing the image provider's continuation.
+        auto* watcher = new QFutureWatcher<QImage>(this);
+        connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, basemap, watcher]()
         {
+          watcher->deleteLater();
           if (m_basemap == basemap)
           {
             emit thumbnailChanged();
           }
         });
+        watcher->setFuture(item->fetchThumbnailAsync());
       });
     }
     emit basemapChanged();

@@ -33,6 +33,13 @@ namespace Esri::ArcGISRuntime
 namespace Esri::ArcGISRuntime::Toolkit
 {
 
+  // Keep the Widgets inset native without changing graphics-view controller dispatch.
+#ifdef WIDGETS_ARCGISRUNTIME_TOOLKIT
+  using OverviewMapInsetView = MapWidgetToolkit;
+#else
+  using OverviewMapInsetView = MapViewToolkit;
+#endif
+
   class OverviewMapController : public QObject
   {
     Q_OBJECT
@@ -44,7 +51,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
     ~OverviewMapController() override;
 
-    MapViewToolkit* insetView() const;
+    OverviewMapInsetView* insetView() const;
 
     QObject* geoView() const;
     void setGeoView(QObject* geoView);
@@ -91,7 +98,7 @@ namespace Esri::ArcGISRuntime::Toolkit
   private:
     QFutureWatcher<bool> m_setViewpointWatcher;
     QFutureWatcher<bool> m_setViewpointInsetWatcher;
-    MapViewToolkit* m_insetView = nullptr;
+    OverviewMapInsetView* m_insetView = nullptr;
     QObject* m_geoView = nullptr;
     Graphic* m_reticle = nullptr;
     double m_scaleFactor = 25.0;
