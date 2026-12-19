@@ -33,7 +33,6 @@
 
 // Qt headers
 #include <QEvent>
-#include <QPalette>
 #include <QSortFilterProxyModel>
 
 namespace Esri::ArcGISRuntime::Toolkit
@@ -164,7 +163,6 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_ui(new Ui::FloorFilter)
   {
     m_ui->setupUi(this);
-    updateToolBoxPalette();
 
     m_ui->allSites->setChecked(!m_controller->isSelectedSiteRespected());
     m_ui->sitesView->setModel(wrapFilterModel(m_controller->sites(), m_ui->sitesFiltler, this));
@@ -360,30 +358,6 @@ namespace Esri::ArcGISRuntime::Toolkit
   FloorFilterController* FloorFilter::controller() const
   {
     return m_controller;
-  }
-
-  void FloorFilter::changeEvent(QEvent* event)
-  {
-    QFrame::changeEvent(event);
-    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange)
-    {
-      updateToolBoxPalette();
-    }
-  }
-
-  void FloorFilter::updateToolBoxPalette()
-  {
-    if (!m_ui || !m_ui->toolBox)
-    {
-      return;
-    }
-    QPalette toolBoxPalette = palette();
-    if (toolBoxPalette.color(QPalette::Window).lightness() < toolBoxPalette.color(QPalette::WindowText).lightness())
-    {
-      toolBoxPalette.setColor(QPalette::Mid, toolBoxPalette.color(QPalette::WindowText));
-      toolBoxPalette.setColor(QPalette::Light, toolBoxPalette.color(QPalette::WindowText).darker(150));
-    }
-    m_ui->toolBox->setPalette(toolBoxPalette);
   }
 
 } // namespace Esri::ArcGISRuntime::Toolkit
