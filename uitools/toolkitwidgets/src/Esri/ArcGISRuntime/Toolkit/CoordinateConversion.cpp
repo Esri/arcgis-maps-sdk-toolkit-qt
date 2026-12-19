@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  *  Copyright 2012-2020 Esri
  *
@@ -35,9 +34,13 @@
 #include <SceneGraphicsView.h>
 
 // Qt headers
+#include <QAbstractButton>
+#include <QEvent>
 #include <QGraphicsView>
+#include <QIcon>
 #include <QItemDelegate>
 #include <QMenu>
+#include <QPainter>
 
 // std headers
 #include <cmath>
@@ -71,6 +74,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_ui(new Ui::CoordinateConversion)
   {
     m_ui->setupUi(this);
+    updateIcons();
 
     auto coordinateEditDelegate = new CoordinateEditDelegate(m_ui->resultsView);
     coordinateEditDelegate->setController(m_controller);
@@ -104,6 +108,39 @@ namespace Esri::ArcGISRuntime::Toolkit
   {
     delete m_flash;
     delete m_ui;
+  }
+
+  void CoordinateConversion::changeEvent(QEvent* event)
+  {
+    QFrame::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange ||
+        event->type() == QEvent::DevicePixelRatioChange)
+    {
+      updateIcons();
+    }
+  }
+
+  void CoordinateConversion::updateIcons()
+  {
+    const auto setIcon = [](QAbstractButton* button, const QString& resource)
+    {
+      const QIcon source(resource);
+      QIcon icon;
+      for (const QIcon::Mode mode : {QIcon::Normal, QIcon::Disabled})
+      {
+        QPixmap pixmap = source.pixmap(button->iconSize(), button->devicePixelRatioF());
+        QPainter painter(&pixmap);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(pixmap.rect(),
+                         button->palette().color(mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active, QPalette::ButtonText));
+        painter.end();
+        icon.addPixmap(pixmap, mode);
+      }
+      button->setIcon(icon);
+    };
+    setIcon(m_ui->zoomTo, QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/layer-zoom-to.svg"));
+    setIcon(m_ui->flash, QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/flash.svg"));
+    setIcon(m_ui->captureMode, QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/cursor-click.svg"));
   }
 
   /*!

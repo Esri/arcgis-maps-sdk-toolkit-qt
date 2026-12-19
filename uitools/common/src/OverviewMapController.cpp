@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  *  Copyright 2012-2021 Esri
  *
@@ -54,7 +53,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   OverviewMapController::OverviewMapController(QObject* parent) :
     QObject(parent),
-    m_insetView(new MapViewToolkit),
+    m_insetView(new OverviewMapInsetView),
     m_reticle(new Graphic(this))
   {
     connect(&m_setViewpointWatcher, &QFutureWatcher<bool>::finished, this, [this]
@@ -80,7 +79,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
     // If the user navigates the inset, apply navigation changes
     // to the main GeoView if applicable.
-    connect(m_insetView, &MapViewToolkit::viewpointChanged, this, [this]
+    connect(m_insetView, &OverviewMapInsetView::viewpointChanged, this, [this]
     {
       if (m_insetView->isNavigating() && !m_isUpdatingInsetFromGeoView)
       {
@@ -359,7 +358,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     emit geoViewChanged();
   }
 
-  MapViewToolkit* OverviewMapController::insetView() const
+  OverviewMapInsetView* OverviewMapController::insetView() const
   {
     return m_insetView;
   }
@@ -551,41 +550,41 @@ namespace Esri::ArcGISRuntime::Toolkit
   void OverviewMapController::disableInteractions()
   {
     // Disable all keyboard interactions
-    QObject::connect(m_insetView, &MapViewToolkit::keyPressed, this, [](QKeyEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::keyPressed, this, [](QKeyEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &MapViewToolkit::keyReleased, this, [](QKeyEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::keyReleased, this, [](QKeyEvent& e)
     {
       e.accept();
     });
     // Disable all mouse interactions on devices.
 #if defined Q_OS_ANDROID || defined Q_OS_IOS
-    QObject::connect(m_insetView, &MapViewToolkit::mouseClicked, this, [](QMouseEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::mouseClicked, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &MapViewToolkit::mouseDoubleClicked, this, [](QMouseEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::mouseDoubleClicked, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &MapViewToolkit::mouseMoved, this, [](QMouseEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::mouseMoved, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &MapViewToolkit::mousePressed, this, [](QMouseEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::mousePressed, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &MapViewToolkit::mousePressedAndHeld, this, [](QMouseEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::mousePressedAndHeld, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &MapViewToolkit::mouseReleased, this, [](QMouseEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::mouseReleased, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &MapViewToolkit::mouseWheelChanged, this, [](QWheelEvent& e)
+    QObject::connect(m_insetView, &OverviewMapInsetView::mouseWheelChanged, this, [](QWheelEvent& e)
     {
       e.accept();
     });
