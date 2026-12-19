@@ -17,6 +17,7 @@
 #include "WidgetUitoolsExamples.h"
 
 // Qt headers
+#include <QEvent>
 #include <QFont>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -37,6 +38,45 @@
 #include "FloorFilterDemo.h"
 #include "NorthArrowDemo.h"
 #include "OverviewMapDemo.h"
+
+namespace
+{
+  class ExamplesToggleButton final : public QToolButton
+  {
+  public:
+    explicit ExamplesToggleButton(QWidget* parent) :
+      QToolButton(parent)
+    {
+      connect(this, &QToolButton::toggled, this, [this]()
+      {
+        updateIcon();
+      });
+    }
+
+    void updateIcon()
+    {
+      const QIcon source(isChecked() ? QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/chevrons-left.svg") :
+                                       QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/chevrons-right.svg"));
+      QPixmap pixmap = source.pixmap(iconSize(), devicePixelRatioF());
+      QPainter painter(&pixmap);
+      painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+      painter.fillRect(pixmap.rect(), palette().color(QPalette::ButtonText));
+      painter.end();
+      setIcon(QIcon(pixmap));
+    }
+
+  protected:
+    void changeEvent(QEvent* event) override
+    {
+      QToolButton::changeEvent(event);
+      if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange)
+      {
+        // The rasterized icon must follow the palette without changing sidebar visibility.
+        updateIcon();
+      }
+    }
+  };
+} // namespace
 
 WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   QMainWindow(parent)
@@ -62,7 +102,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   auto* demoLayout = new QVBoxLayout(demoArea);
   demoLayout->setContentsMargins(0, 0, 0, 0);
 
-  auto* examplesButton = new QToolButton(shell);
+  auto* examplesButton = new ExamplesToggleButton(shell);
   examplesButton->setObjectName(QStringLiteral("componentListToggle"));
   examplesButton->setText(tr("Hide examples"));
   examplesButton->setAccessibleName(tr("Hide examples"));
@@ -74,18 +114,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   examplesButton->setIconSize(QSize(20, 20));
   examplesButton->setToolButtonStyle(Qt::ToolButtonIconOnly);
 
-  const auto updateToggleIcon = [examplesButton](bool visible)
-  {
-    const QIcon source(visible ? QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/chevrons-left.svg") :
-                                 QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/chevrons-right.svg"));
-    QPixmap pixmap = source.pixmap(examplesButton->iconSize(), examplesButton->devicePixelRatioF());
-    QPainter painter(&pixmap);
-    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
-    painter.fillRect(pixmap.rect(), examplesButton->palette().color(QPalette::ButtonText));
-    painter.end();
-    examplesButton->setIcon(QIcon(pixmap));
-  };
-  updateToggleIcon(true);
+  examplesButton->updateIcon();
   headingLayout->addWidget(examplesButton, 0, Qt::AlignVCenter);
 
   auto* examplesTitle = new QLabel(tr("Examples"), shell);
@@ -115,8 +144,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   resize(1000, 700);
   splitter->setSizes(QList<int>{240, 760});
 
-  connect(examplesButton, &QToolButton::toggled, this,
-          [splitter, componentList, examplesButton, updateToggleIcon, savedWidth = 240](bool visible) mutable
+  connect(examplesButton, &QToolButton::toggled, this, [splitter, componentList, examplesButton, savedWidth = 240](bool visible) mutable
   {
     if (visible)
     {
@@ -133,7 +161,6 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     examplesButton->setText(label);
     examplesButton->setAccessibleName(label);
     examplesButton->setToolTip(label);
-    updateToggleIcon(visible);
   });
 
   connect(componentList, &QListWidget::currentItemChanged, this, [this, componentList, componentTitle, demoPages](QListWidgetItem* current)
