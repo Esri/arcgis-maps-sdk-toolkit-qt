@@ -43,7 +43,7 @@ int main(int argc, char* argv[])
 
   WidgetUitoolsExamples applicationWindow;
   applicationWindow.setMinimumSize(800, 600);
-  applicationWindow.show();
+  applicationWindow.showMaximized();
 
   return application.exec();
 }

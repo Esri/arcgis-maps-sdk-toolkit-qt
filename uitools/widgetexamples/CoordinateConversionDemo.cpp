@@ -70,6 +70,11 @@ CoordinateConversionDemo::CoordinateConversionDemo(QWidget* parent) :
   {
     view->setMinimumSize(320, 240);
     auto* pageLayout = new QVBoxLayout(page);
+    auto* instruction = new QLabel(tr("With Capture enabled, click the map or scene to capture coordinates."), page);
+    instruction->setObjectName(QStringLiteral("coordinateConversionInstruction"));
+    instruction->setAlignment(Qt::AlignCenter);
+    instruction->setWordWrap(true);
+    pageLayout->addWidget(instruction);
     auto* splitter = new QSplitter(Qt::Horizontal, page);
     splitter->setChildrenCollapsible(false);
     auto* conversion = new Toolkit::CoordinateConversion(splitter);

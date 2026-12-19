@@ -60,7 +60,12 @@ namespace Esri::ArcGISRuntime
 
       FloorFilterController* controller() const;
 
+    protected:
+      void changeEvent(QEvent* event) override;
+
     private:
+      void updateToolBoxPalette();
+
       FloorFilterController* m_controller = nullptr;
       std::unique_ptr<Ui::FloorFilter> m_ui;
       bool m_sitesUpdatedFromController{false};

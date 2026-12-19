@@ -32,8 +32,6 @@
 #include <QLabel>
 #include <QListView>
 #include <QSplitter>
-#include <QStyleOptionViewItem>
-#include <QStyledItemDelegate>
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -43,22 +41,6 @@
 #include "GenericListModel.h"
 
 using namespace Esri::ArcGISRuntime;
-
-namespace
-{
-  class BasemapThumbnailDelegate final : public QStyledItemDelegate
-  {
-  public:
-    using QStyledItemDelegate::QStyledItemDelegate;
-
-  protected:
-    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
-    {
-      QStyledItemDelegate::initStyleOption(option, index);
-      option->decorationSize = option->decorationSize.scaled(QSize(80, 54), Qt::KeepAspectRatio);
-    }
-  };
-} // namespace
 
 BasemapGalleryDemo::BasemapGalleryDemo(QWidget* parent) :
   QWidget(parent)
@@ -123,7 +105,7 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
   auto* gallery = new Toolkit::BasemapGallery(model, galleryPanel);
   gallery->setObjectName(QStringLiteral("basemapGallery"));
   gallery->setAccessibleName(tr("Available basemaps"));
-  gallery->setMinimumWidth(180);
+  gallery->setMinimumWidth(420);
   auto* listView = gallery->findChild<QListView*>();
   if (listView)
   {
@@ -131,7 +113,6 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
     listView->setResizeMode(QListView::Adjust);
     listView->setWordWrap(false);
     listView->setSpacing(4);
-    listView->setItemDelegate(new BasemapThumbnailDelegate(listView));
   }
   auto* galleryStatus = new QLabel(tr("Loading basemaps..."), galleryPanel);
   galleryStatus->setWordWrap(true);
@@ -141,7 +122,7 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
   splitter->addWidget(view);
   splitter->setStretchFactor(0, 0);
   splitter->setStretchFactor(1, 1);
-  splitter->setSizes(QList<int>{220, 560});
+  splitter->setSizes(QList<int>{460, 560});
 
   auto* modelStatus = new QLabel(page);
   modelStatus->setObjectName(QStringLiteral("basemapStatus"));
