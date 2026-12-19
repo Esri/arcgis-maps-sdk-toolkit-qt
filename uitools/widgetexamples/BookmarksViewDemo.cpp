@@ -32,9 +32,6 @@
 #include <QPalette>
 #include <QVBoxLayout>
 
-// std headers
-#include <algorithm>
-
 // Other headers
 #include "Esri/ArcGISRuntime/Toolkit/BookmarksView.h"
 
@@ -86,7 +83,7 @@ BookmarksViewDemo::BookmarksViewDemo(QWidget* parent) :
     {
       height += bookmarkList->sizeHintForRow(row);
     }
-    bookmarks->setFixedHeight(std::clamp(height, 40, 240));
+    bookmarks->setFixedHeight(qBound(40, height, 240));
     bookmarkPanel->setFixedHeight(bookmarks->height() + 12);
   };
   connect(bookmarkList->model(), &QAbstractItemModel::rowsInserted, this, resizeBookmarks);

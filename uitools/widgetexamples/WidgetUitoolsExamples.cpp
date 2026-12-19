@@ -30,9 +30,6 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
-// std headers
-#include <algorithm>
-
 // Other headers
 #include "BasemapGalleryDemo.h"
 #include "BookmarksViewDemo.h"
@@ -58,7 +55,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     QStringList{tr("Basemap Gallery"), tr("Bookmarks View"), tr("Coordinate Conversion"), tr("Floor Filter"), tr("North Arrow"), tr("Overview Map")});
   for (int row = 0; row < componentList->count(); ++row)
   {
-    componentList->item(row)->setSizeHint(QSize(0, (std::max)(40, componentList->fontMetrics().height() + 16)));
+    componentList->item(row)->setSizeHint(QSize(0, qMax(40, componentList->fontMetrics().height() + 16)));
   }
 
   auto* demoArea = new QWidget(splitter);
@@ -124,7 +121,7 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     if (visible)
     {
       componentList->show();
-      splitter->setSizes(QList<int>{savedWidth, (std::max)(0, splitter->width() - savedWidth - splitter->handleWidth())});
+      splitter->setSizes(QList<int>{savedWidth, qMax(0, splitter->width() - savedWidth - splitter->handleWidth())});
     }
     else
     {
