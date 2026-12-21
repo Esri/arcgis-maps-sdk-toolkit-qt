@@ -69,41 +69,45 @@ CoordinateConversionDemo::CoordinateConversionDemo(QWidget* parent) :
   layout->addWidget(views);
 
   // Defer native view creation until its tab is first selected.
-  const auto initializePage = [this, views](int index)
+  connect(views, &QTabWidget::currentChanged, this, [this, views](int index)
   {
-    QWidget* page = views->widget(index);
-    if (!page || page->layout())
-    {
-      return;
-    }
+    initializePage(views, index);
+  });
+  initializePage(views, 0);
+}
 
-    if (index == 0)
-    {
-      auto* view = new MapViewWidget(page);
-      view->setAccessibleName(tr("Coordinate conversion demo map"));
-      auto* map = new Map(BasemapStyle::ArcGISCommunity, view);
-      initializeView(view, map, page);
-      view->setMap(map);
-    }
-    else if (index == 1)
-    {
-      auto* view = new SceneViewWidget(page);
-      view->setAccessibleName(tr("Coordinate conversion demo global scene"));
-      auto* scene = new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISCommunity, view);
-      initializeView(view, scene, page);
-      view->setArcGISScene(scene);
-    }
-    else
-    {
-      auto* view = new LocalSceneViewWidget(page);
-      view->setAccessibleName(tr("Coordinate conversion demo local scene"));
-      auto* scene = new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISCommunity, view);
-      initializeView(view, scene, page);
-      view->setArcGISScene(scene);
-    }
-  };
-  connect(views, &QTabWidget::currentChanged, this, initializePage);
-  initializePage(0);
+void CoordinateConversionDemo::initializePage(QTabWidget* views, int index)
+{
+  QWidget* page = views->widget(index);
+  if (!page || page->layout())
+  {
+    return;
+  }
+
+  if (index == 0)
+  {
+    auto* view = new MapViewWidget(page);
+    view->setAccessibleName(tr("Coordinate conversion demo map"));
+    auto* map = new Map(BasemapStyle::ArcGISCommunity, view);
+    initializeView(view, map, page);
+    view->setMap(map);
+  }
+  else if (index == 1)
+  {
+    auto* view = new SceneViewWidget(page);
+    view->setAccessibleName(tr("Coordinate conversion demo global scene"));
+    auto* scene = new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISCommunity, view);
+    initializeView(view, scene, page);
+    view->setArcGISScene(scene);
+  }
+  else
+  {
+    auto* view = new LocalSceneViewWidget(page);
+    view->setAccessibleName(tr("Coordinate conversion demo local scene"));
+    auto* scene = new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISCommunity, view);
+    initializeView(view, scene, page);
+    view->setArcGISScene(scene);
+  }
 }
 
 template<typename View>

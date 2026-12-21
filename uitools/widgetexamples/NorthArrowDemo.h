@@ -20,6 +20,8 @@
 // Qt headers
 #include <QWidget>
 
+class QTabWidget;
+
 class NorthArrowDemo : public QWidget
 {
   Q_OBJECT
@@ -28,6 +30,8 @@ public:
   explicit NorthArrowDemo(QWidget* parent = nullptr);
 
 private:
+  void initializePage(QTabWidget* views, int index);
+
   template<typename View>
   void initializeView(View* view, QWidget* page);
 };

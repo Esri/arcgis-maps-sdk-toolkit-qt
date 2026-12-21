@@ -58,38 +58,42 @@ NorthArrowDemo::NorthArrowDemo(QWidget* parent) :
   layout->addWidget(views);
 
   // Create each native view only when its tab is first selected.
-  const auto initializePage = [this, views](int index)
+  connect(views, &QTabWidget::currentChanged, this, [this, views](int index)
   {
-    QWidget* page = views->widget(index);
-    if (!page || page->layout())
-    {
-      return;
-    }
+    initializePage(views, index);
+  });
+  initializePage(views, views->currentIndex());
+}
 
-    if (index == 0)
-    {
-      auto* view = new MapViewWidget(page);
-      view->setAccessibleName(tr("North Arrow demo map"));
-      view->setMap(new Map(BasemapStyle::ArcGISStreets, view));
-      initializeView(view, page);
-    }
-    else if (index == 1)
-    {
-      auto* view = new SceneViewWidget(page);
-      view->setAccessibleName(tr("North Arrow demo global scene"));
-      view->setArcGISScene(new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISStreets, view));
-      initializeView(view, page);
-    }
-    else
-    {
-      auto* view = new LocalSceneViewWidget(page);
-      view->setAccessibleName(tr("North Arrow demo local scene"));
-      view->setArcGISScene(new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISStreets, view));
-      initializeView(view, page);
-    }
-  };
-  connect(views, &QTabWidget::currentChanged, this, initializePage);
-  initializePage(views->currentIndex());
+void NorthArrowDemo::initializePage(QTabWidget* views, int index)
+{
+  QWidget* page = views->widget(index);
+  if (!page || page->layout())
+  {
+    return;
+  }
+
+  if (index == 0)
+  {
+    auto* view = new MapViewWidget(page);
+    view->setAccessibleName(tr("North Arrow demo map"));
+    view->setMap(new Map(BasemapStyle::ArcGISStreets, view));
+    initializeView(view, page);
+  }
+  else if (index == 1)
+  {
+    auto* view = new SceneViewWidget(page);
+    view->setAccessibleName(tr("North Arrow demo global scene"));
+    view->setArcGISScene(new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISStreets, view));
+    initializeView(view, page);
+  }
+  else
+  {
+    auto* view = new LocalSceneViewWidget(page);
+    view->setAccessibleName(tr("North Arrow demo local scene"));
+    view->setArcGISScene(new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISStreets, view));
+    initializeView(view, page);
+  }
 }
 
 template<typename View>

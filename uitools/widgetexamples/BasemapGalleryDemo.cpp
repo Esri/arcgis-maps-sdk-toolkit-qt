@@ -57,41 +57,45 @@ BasemapGalleryDemo::BasemapGalleryDemo(QWidget* parent) :
   layout->addWidget(views);
 
   // Create each native view only when its tab is first selected.
-  const auto initializePage = [this, views](int index)
+  connect(views, &QTabWidget::currentChanged, this, [this, views](int index)
   {
-    QWidget* page = views->widget(index);
-    if (!page || page->layout())
-    {
-      return;
-    }
+    initializePage(views, index);
+  });
+  initializePage(views, views->currentIndex());
+}
 
-    if (index == 0)
-    {
-      auto* view = new MapViewWidget(page);
-      view->setAccessibleName(tr("Basemap Gallery demo map"));
-      auto* map = new Map(BasemapStyle::ArcGISStreets, view);
-      view->setMap(map);
-      initializeView(view, map, page);
-    }
-    else if (index == 1)
-    {
-      auto* view = new SceneViewWidget(page);
-      view->setAccessibleName(tr("Basemap Gallery demo global scene"));
-      auto* scene = new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISStreets, view);
-      view->setArcGISScene(scene);
-      initializeView(view, scene, page);
-    }
-    else
-    {
-      auto* view = new LocalSceneViewWidget(page);
-      view->setAccessibleName(tr("Basemap Gallery demo local scene"));
-      auto* scene = new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISStreets, view);
-      view->setArcGISScene(scene);
-      initializeView(view, scene, page);
-    }
-  };
-  connect(views, &QTabWidget::currentChanged, this, initializePage);
-  initializePage(views->currentIndex());
+void BasemapGalleryDemo::initializePage(QTabWidget* views, int index)
+{
+  QWidget* page = views->widget(index);
+  if (!page || page->layout())
+  {
+    return;
+  }
+
+  if (index == 0)
+  {
+    auto* view = new MapViewWidget(page);
+    view->setAccessibleName(tr("Basemap Gallery demo map"));
+    auto* map = new Map(BasemapStyle::ArcGISStreets, view);
+    view->setMap(map);
+    initializeView(view, map, page);
+  }
+  else if (index == 1)
+  {
+    auto* view = new SceneViewWidget(page);
+    view->setAccessibleName(tr("Basemap Gallery demo global scene"));
+    auto* scene = new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISStreets, view);
+    view->setArcGISScene(scene);
+    initializeView(view, scene, page);
+  }
+  else
+  {
+    auto* view = new LocalSceneViewWidget(page);
+    view->setAccessibleName(tr("Basemap Gallery demo local scene"));
+    auto* scene = new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISStreets, view);
+    view->setArcGISScene(scene);
+    initializeView(view, scene, page);
+  }
 }
 
 template<typename View, typename Model>
