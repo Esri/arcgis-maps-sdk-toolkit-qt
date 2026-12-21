@@ -38,6 +38,7 @@
 #include <QEvent>
 #include <QGraphicsView>
 #include <QIcon>
+#include <QInputDialog>
 #include <QItemDelegate>
 #include <QMenu>
 #include <QPainter>
@@ -88,6 +89,41 @@ namespace Esri::ArcGISRuntime::Toolkit
 
     m_ui->resultsView->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_ui->resultsView, &QTableView::customContextMenuRequested, this, &CoordinateConversion::addContextMenu);
+
+    connect(m_ui->addConversion, &QPushButton::clicked, this, [this]()
+    {
+      auto* formats = m_controller->coordinateFormats();
+      QStringList formatNames;
+      QList<QPointer<CoordinateConversionOption>> options;
+      for (int index = 0; index < formats->rowCount(); ++index)
+      {
+        auto* format = formats->element<CoordinateConversionOption>(formats->index(index));
+        formatNames.append(format->name());
+        options.append(format);
+      }
+      if (options.isEmpty())
+      {
+        return;
+      }
+
+      auto* dialog = new QInputDialog(this);
+      dialog->setAttribute(Qt::WA_DeleteOnClose);
+      dialog->setWindowTitle(tr("Add conversion"));
+      dialog->setLabelText(tr("Coordinate format:"));
+      dialog->setOption(QInputDialog::UseListViewForComboBoxItems);
+      dialog->setComboBoxItems(formatNames);
+      dialog->setComboBoxEditable(false);
+      dialog->setOkButtonText(tr("Add"));
+      connect(dialog, &QInputDialog::textValueSelected, this, [this, formatNames, options](const QString& name)
+      {
+        const int index = formatNames.indexOf(name);
+        if (index >= 0 && options.at(index))
+        {
+          m_controller->addNewCoordinateResultForOption(options.at(index).data());
+        }
+      });
+      dialog->open();
+    });
 
     connect(m_ui->captureMode, &QCheckBox::toggled, m_controller, &CoordinateConversionController::setInPickingMode);
 
@@ -197,6 +233,23 @@ namespace Esri::ArcGISRuntime::Toolkit
     return m_controller;
   }
 
+  void CoordinateConversion::populateConversionMenu(QMenu* menu)
+  {
+    auto* formats = m_controller->coordinateFormats();
+    const int rowCount = formats->rowCount();
+    for (int index = 0; index < rowCount; ++index)
+    {
+      auto* format = formats->element<CoordinateConversionOption>(formats->index(index));
+      menu->addAction(format->name(), m_controller, [this, option = QPointer<CoordinateConversionOption>(format)]()
+      {
+        if (option)
+        {
+          m_controller->addNewCoordinateResultForOption(option.data());
+        }
+      });
+    }
+  }
+
   /*!
     \internal
     \brief Bring up the context menu at the given point.
@@ -206,27 +259,10 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
   void CoordinateConversion::addContextMenu(const QPoint& point)
   {
-    auto menu = new QMenu(m_ui->resultsView);
-
-    // Create context meny for all current Options.
-    QMenu* addMenu = new QMenu(menu);
-    addMenu->setTitle("Add...");
-    auto formats = m_controller->coordinateFormats();
-    const int rowCount = formats->rowCount();
-    for (int i = 0; i < rowCount; ++i)
-    {
-      auto format = formats->element<CoordinateConversionOption>(formats->index(i));
-      addMenu->addAction(format->name(), m_controller, [this, menu, f(QPointer<CoordinateConversionOption>(format))]()
-      {
-        if (f)
-        {
-          m_controller->addNewCoordinateResultForOption(f.data());
-        }
-
-        menu->deleteLater();
-      });
-    }
-    menu->addMenu(addMenu);
+    auto* menu = new QMenu(m_ui->resultsView);
+    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    auto* addMenu = menu->addMenu(tr("Add..."));
+    populateConversionMenu(addMenu);
 
     // If the user clicked on an index, give them the option to delete it.
     auto index = m_ui->resultsView->indexAt(point);

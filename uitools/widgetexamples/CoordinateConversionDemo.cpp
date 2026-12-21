@@ -44,7 +44,6 @@
 // Other headers
 #include "CoordinateConversionController.h"
 #include "Esri/ArcGISRuntime/Toolkit/CoordinateConversion.h"
-#include "GenericListModel.h"
 
 using namespace Esri::ArcGISRuntime;
 
@@ -158,22 +157,10 @@ void CoordinateConversionDemo::setupPointFeedback(View* view, Toolkit::Coordinat
   selectionOverlay->graphics()->append(selection);
   view->graphicsOverlays()->append(selectionOverlay);
 
-  connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, page,
-          [controller, selection, initialized = false](const Point& point) mutable
+  connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, page, [selection](const Point& point)
   {
     selection->setGeometry(point);
     selection->setVisible(!point.isEmpty());
-
-    // Add each coordinate format once, after the first valid captured point.
-    if (initialized || point.isEmpty())
-    {
-      return;
-    }
-    initialized = true;
-    for (int index = 0; index < controller->coordinateFormats()->rowCount(); ++index)
-    {
-      controller->addNewCoordinateResultForOption(controller->getOption(index));
-    }
   });
 
   if (auto* capture = conversion->findChild<QCheckBox*>(QStringLiteral("captureMode")))

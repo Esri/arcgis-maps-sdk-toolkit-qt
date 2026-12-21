@@ -73,6 +73,7 @@ namespace Esri::ArcGISRuntime
 
     private:
       void updateIcons();
+      void populateConversionMenu(QMenu* menu);
 
       CoordinateConversionController* m_controller = nullptr;
       QMenu* m_resultsMenu = nullptr;
