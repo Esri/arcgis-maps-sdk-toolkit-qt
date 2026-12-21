@@ -33,19 +33,13 @@
 #include "SceneViewWidget.h"
 #include "SimpleMarkerSymbol.h"
 #include "SymbolTypes.h"
-#include "Viewpoint.h"
 
 // Qt headers
 #include <QCheckBox>
 #include <QLabel>
-#include <QPushButton>
 #include <QSplitter>
 #include <QTabWidget>
 #include <QVBoxLayout>
-#include <QVariantAnimation>
-
-// std headers
-#include <type_traits>
 
 // Other headers
 #include "CoordinateConversionController.h"
@@ -132,7 +126,6 @@ void CoordinateConversionDemo::initializeView(View* view, GeoModel* model, QWidg
   conversion->setGeoViewWidget(view);
 
   setupPointFeedback(view, conversion, page);
-  setupZoom(view, conversion, page);
 
   splitter->setStretchFactor(0, 0);
   splitter->setStretchFactor(1, 1);
@@ -157,15 +150,6 @@ void CoordinateConversionDemo::setupPointFeedback(View* view, Toolkit::Coordinat
 {
   auto* controller = conversion->controller();
 
-  // Render the flash in the native view instead of using a QWidget overlay.
-  auto* flashOverlay = new GraphicsOverlay(view);
-  auto* flashSymbol = new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Circle, conversion->palette().highlight().color(), 16, flashOverlay);
-  auto* flashGraphic = new Graphic(flashOverlay);
-  flashGraphic->setSymbol(flashSymbol);
-  flashOverlay->graphics()->append(flashGraphic);
-  flashOverlay->setVisible(false);
-  view->graphicsOverlays()->append(flashOverlay);
-
   auto* selectionOverlay = new GraphicsOverlay(view);
   auto* selectionSymbol = new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::X, Qt::red, 12, selectionOverlay);
   auto* selection = new Graphic(selectionOverlay);
@@ -174,30 +158,11 @@ void CoordinateConversionDemo::setupPointFeedback(View* view, Toolkit::Coordinat
   selectionOverlay->graphics()->append(selection);
   view->graphicsOverlays()->append(selectionOverlay);
 
-  auto* flashAnimation = new QVariantAnimation(page);
-  constexpr int flashDurationMilliseconds = 750;
-  flashAnimation->setDuration(flashDurationMilliseconds);
-  flashAnimation->setStartValue(0.0);
-  flashAnimation->setKeyValueAt(0.5, 1.0);
-  flashAnimation->setEndValue(0.0);
-
-  connect(flashAnimation, &QVariantAnimation::valueChanged, page, [flashOverlay](const QVariant& value)
-  {
-    flashOverlay->setOpacity(value.toFloat());
-  });
-  connect(flashAnimation, &QVariantAnimation::finished, page, [flashOverlay]()
-  {
-    flashOverlay->setVisible(false);
-  });
-
   connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, page,
-          [controller, selection, flashGraphic, flashOverlay, flashAnimation, initialized = false](const Point& point) mutable
+          [controller, selection, initialized = false](const Point& point) mutable
   {
-    flashAnimation->stop();
-    flashOverlay->setVisible(false);
     selection->setGeometry(point);
     selection->setVisible(!point.isEmpty());
-    flashGraphic->setGeometry(point);
 
     // Add each coordinate format once, after the first valid captured point.
     if (initialized || point.isEmpty())
@@ -214,61 +179,5 @@ void CoordinateConversionDemo::setupPointFeedback(View* view, Toolkit::Coordinat
   if (auto* capture = conversion->findChild<QCheckBox*>(QStringLiteral("captureMode")))
   {
     capture->setChecked(true);
-  }
-
-  // Replace the toolkit flash connection so only the native overlay animates.
-  if (auto* flash = conversion->findChild<QPushButton*>(QStringLiteral("flash")))
-  {
-    flash->setEnabled(false);
-    disconnect(flash, &QPushButton::clicked, conversion, nullptr);
-    connect(flash, &QPushButton::clicked, page, [controller, flashOverlay, flashAnimation]()
-    {
-      if (!controller->currentPoint().isEmpty())
-      {
-        flashAnimation->stop();
-        flashOverlay->setOpacity(0);
-        flashOverlay->setVisible(true);
-        flashAnimation->start();
-      }
-    });
-    connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, flash, [flash](const Point& point)
-    {
-      flash->setEnabled(!point.isEmpty());
-    });
-  }
-}
-
-template<typename View>
-void CoordinateConversionDemo::setupZoom(View* view, Toolkit::CoordinateConversion* conversion, QWidget* page)
-{
-  auto* controller = conversion->controller();
-
-  // Use a fixed map scale for point zoom; retain controller navigation for scenes.
-  if (auto* zoom = conversion->findChild<QPushButton*>(QStringLiteral("zoomTo")))
-  {
-    zoom->setEnabled(false);
-    disconnect(zoom, &QPushButton::clicked, controller, nullptr);
-    connect(zoom, &QPushButton::clicked, page, [controller, view]()
-    {
-      if (controller->currentPoint().isEmpty())
-      {
-        return;
-      }
-
-      if constexpr (std::is_same_v<std::remove_pointer_t<decltype(view)>, MapViewWidget>)
-      {
-        constexpr double pointZoomScale = 10000.0;
-        auto future = view->setViewpointAsync(Viewpoint(controller->currentPoint(), pointZoomScale), 1.0);
-        Q_UNUSED(future)
-      }
-      else
-      {
-        controller->zoomToCurrentPoint();
-      }
-    });
-    connect(controller, &Toolkit::CoordinateConversionController::currentPointChanged, zoom, [zoom](const Point& point)
-    {
-      zoom->setEnabled(!point.isEmpty());
-    });
   }
 }

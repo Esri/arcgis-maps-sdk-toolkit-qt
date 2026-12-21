@@ -47,9 +47,6 @@ private:
 
   template<typename View>
   void setupPointFeedback(View* view, Esri::ArcGISRuntime::Toolkit::CoordinateConversion* conversion, QWidget* page);
-
-  template<typename View>
-  void setupZoom(View* view, Esri::ArcGISRuntime::Toolkit::CoordinateConversion* conversion, QWidget* page);
 };
 
 #endif
