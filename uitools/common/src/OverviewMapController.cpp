@@ -53,7 +53,6 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   OverviewMapController::OverviewMapController(QObject* parent) :
     QObject(parent),
-    m_insetView(new OverviewMapInsetView),
     m_reticle(new Graphic(this))
   {
     connect(&m_setViewpointWatcher, &QFutureWatcher<bool>::finished, this, [this]
@@ -65,21 +64,31 @@ namespace Esri::ArcGISRuntime::Toolkit
       m_isUpdatingInsetFromGeoView = false;
     });
 
+#ifndef WIDGETS_ARCGISRUNTIME_TOOLKIT
+    initializeInsetView(new MapViewToolkit);
+#endif
+  }
+
+  template<typename View>
+  void OverviewMapController::initializeInsetView(View* view)
+  {
+    m_insetViewObject = view;
+    m_insetView = view;
     m_insetView->setAttributionTextVisible(false);
 
     // Disable keyboard interactions, and mouse
     // interactions on devices. Keep track of mouse
     // touches.
-    disableInteractions();
+    disableInteractions(view);
 
     // Add the Graphic to the insetView.
-    auto* graphicsOverlay = new GraphicsOverlay(m_insetView);
+    auto* graphicsOverlay = new GraphicsOverlay(view);
     graphicsOverlay->graphics()->append(m_reticle);
     m_insetView->graphicsOverlays()->append(graphicsOverlay);
 
     // If the user navigates the inset, apply navigation changes
     // to the main GeoView if applicable.
-    connect(m_insetView, &OverviewMapInsetView::viewpointChanged, this, [this]
+    connect(view, &View::viewpointChanged, this, [this]
     {
       if (m_insetView->isNavigating() && !m_isUpdatingInsetFromGeoView)
       {
@@ -107,11 +116,15 @@ namespace Esri::ArcGISRuntime::Toolkit
 #endif
       }
     });
+    emit insetViewChanged();
   }
 
   OverviewMapController::~OverviewMapController()
   {
-    m_insetView->deleteLater();
+    if (m_insetViewObject)
+    {
+      m_insetViewObject->deleteLater();
+    }
   }
 
   QObject* OverviewMapController::geoView() const
@@ -125,6 +138,30 @@ namespace Esri::ArcGISRuntime::Toolkit
     {
       return;
     }
+
+#ifdef WIDGETS_ARCGISRUNTIME_TOOLKIT
+    if (geoView)
+    {
+      const bool nativeView = qobject_cast<NativeWidget*>(geoView) != nullptr;
+      if (m_insetViewObject && nativeView != (qobject_cast<NativeWidget*>(m_insetViewObject) != nullptr))
+      {
+        qWarning() << "OverviewMap cannot switch between legacy and native graphics backends.";
+        return;
+      }
+
+      if (!m_insetView)
+      {
+        if (nativeView)
+        {
+          initializeInsetView(new MapWidgetToolkit);
+        }
+        else
+        {
+          initializeInsetView(new MapViewToolkit);
+        }
+      }
+    }
+#endif
 
     resetNavigationSynchronization();
 
@@ -360,7 +397,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   OverviewMapInsetView* OverviewMapController::insetView() const
   {
-    return m_insetView;
+    return m_insetViewObject;
   }
 
   Symbol* OverviewMapController::symbol() const
@@ -547,44 +584,45 @@ namespace Esri::ArcGISRuntime::Toolkit
     startInsetNavigationUpdate(m_insetView->setViewpointAsync(newViewpoint, animationDuration));
   }
 
-  void OverviewMapController::disableInteractions()
+  template<typename View>
+  void OverviewMapController::disableInteractions(View* view)
   {
     // Disable all keyboard interactions
-    QObject::connect(m_insetView, &OverviewMapInsetView::keyPressed, this, [](QKeyEvent& e)
+    QObject::connect(view, &View::keyPressed, this, [](QKeyEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &OverviewMapInsetView::keyReleased, this, [](QKeyEvent& e)
+    QObject::connect(view, &View::keyReleased, this, [](QKeyEvent& e)
     {
       e.accept();
     });
     // Disable all mouse interactions on devices.
 #if defined Q_OS_ANDROID || defined Q_OS_IOS
-    QObject::connect(m_insetView, &OverviewMapInsetView::mouseClicked, this, [](QMouseEvent& e)
+    QObject::connect(view, &View::mouseClicked, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &OverviewMapInsetView::mouseDoubleClicked, this, [](QMouseEvent& e)
+    QObject::connect(view, &View::mouseDoubleClicked, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &OverviewMapInsetView::mouseMoved, this, [](QMouseEvent& e)
+    QObject::connect(view, &View::mouseMoved, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &OverviewMapInsetView::mousePressed, this, [](QMouseEvent& e)
+    QObject::connect(view, &View::mousePressed, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &OverviewMapInsetView::mousePressedAndHeld, this, [](QMouseEvent& e)
+    QObject::connect(view, &View::mousePressedAndHeld, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &OverviewMapInsetView::mouseReleased, this, [](QMouseEvent& e)
+    QObject::connect(view, &View::mouseReleased, this, [](QMouseEvent& e)
     {
       e.accept();
     });
-    QObject::connect(m_insetView, &OverviewMapInsetView::mouseWheelChanged, this, [](QWheelEvent& e)
+    QObject::connect(view, &View::mouseWheelChanged, this, [](QWheelEvent& e)
     {
       e.accept();
     });
@@ -595,7 +633,7 @@ namespace Esri::ArcGISRuntime::Toolkit
   void OverviewMapController::setupInsetMapForMap(MapViewToolkit* mapView)
   {
     // create the map
-    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetView);
+    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetViewObject);
 
     // set the initial viewpoint (scale = main maps's scale * scaleFactor)
     auto initialViewpoint = mapView->map()->initialViewpoint();
@@ -610,7 +648,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 #ifdef WIDGETS_ARCGISRUNTIME_TOOLKIT
   void OverviewMapController::setupInsetMapForMapWidget(MapWidgetToolkit* mapWidget)
   {
-    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetView);
+    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetViewObject);
     const auto initialViewpoint = mapWidget->map()->initialViewpoint();
     const Viewpoint newViewpoint{geometry_cast<Point>(initialViewpoint.targetGeometry()), initialViewpoint.targetScale() * scaleFactor(),
                                  initialViewpoint.rotation()};
@@ -623,7 +661,7 @@ namespace Esri::ArcGISRuntime::Toolkit
   void OverviewMapController::setupInsetMapForScene(SceneViewToolkit* sceneView)
   {
     // create the map
-    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetView);
+    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetViewObject);
     // set the initial viewpoint (scale = main scene's scale * scaleFactor)
     // scenes shouldn't set the rotation parameter
     const Viewpoint viewpoint = sceneView->currentViewpoint(ViewpointType::CenterAndScale);
@@ -637,7 +675,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 #ifdef WIDGETS_ARCGISRUNTIME_TOOLKIT
   void OverviewMapController::setupInsetMapForSceneWidget(SceneWidgetToolkit* sceneWidget)
   {
-    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetView);
+    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetViewObject);
     const Viewpoint viewpoint = sceneWidget->currentViewpoint(ViewpointType::CenterAndScale);
     const Viewpoint newViewpoint{geometry_cast<Point>(viewpoint.targetGeometry()), viewpoint.targetScale() * scaleFactor()};
     map->setInitialViewpoint(newViewpoint);
@@ -649,7 +687,7 @@ namespace Esri::ArcGISRuntime::Toolkit
   void OverviewMapController::setupInsetMapForLocalScene(LocalSceneViewToolkit* localSceneView)
   {
     // create the map
-    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetView);
+    auto* map = new Map(BasemapStyle::ArcGISTopographic, m_insetViewObject);
     // set the initial viewpoint (scale = main scene's scale * scaleFactor)
     // scenes shouldn't set the rotation parameter
     const Viewpoint viewpoint = localSceneView->currentViewpoint(ViewpointType::CenterAndScale);

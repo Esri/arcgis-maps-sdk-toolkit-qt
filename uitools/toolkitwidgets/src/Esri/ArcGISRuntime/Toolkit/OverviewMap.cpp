@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  *  Copyright 2012-2021 Esri
  *
@@ -56,7 +55,10 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_controller(new OverviewMapController(this))
   {
     m_ui->setupUi(this);
-    m_ui->gridLayout->addWidget(m_controller->insetView(), 0, 0, 1, 1);
+    connect(m_controller, &OverviewMapController::insetViewChanged, this, [this]
+    {
+      m_ui->gridLayout->addWidget(m_controller->insetView(), 0, 0, 1, 1);
+    });
   }
 
   /*!
