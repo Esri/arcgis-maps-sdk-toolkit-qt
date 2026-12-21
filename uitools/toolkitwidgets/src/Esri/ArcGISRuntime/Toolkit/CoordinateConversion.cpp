@@ -35,13 +35,17 @@
 
 // Qt headers
 #include <QAbstractButton>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QEvent>
 #include <QGraphicsView>
 #include <QIcon>
-#include <QInputDialog>
 #include <QItemDelegate>
+#include <QLabel>
+#include <QListWidget>
 #include <QMenu>
 #include <QPainter>
+#include <QVBoxLayout>
 
 // std headers
 #include <cmath>
@@ -106,18 +110,26 @@ namespace Esri::ArcGISRuntime::Toolkit
         return;
       }
 
-      auto* dialog = new QInputDialog(this);
+      auto* dialog = new QDialog(this);
       dialog->setAttribute(Qt::WA_DeleteOnClose);
       dialog->setWindowTitle(tr("Add conversion"));
-      dialog->setLabelText(tr("Coordinate format:"));
-      dialog->setOption(QInputDialog::UseListViewForComboBoxItems);
-      dialog->setComboBoxItems(formatNames);
-      dialog->setComboBoxEditable(false);
-      dialog->setOkButtonText(tr("Add"));
-      connect(dialog, &QInputDialog::textValueSelected, this, [this, formatNames, options](const QString& name)
+      auto* layout = new QVBoxLayout(dialog);
+      auto* label = new QLabel(tr("Coordinate &format:"), dialog);
+      auto* formatList = new QListWidget(dialog);
+      formatList->addItems(formatNames);
+      formatList->setCurrentRow(0);
+      label->setBuddy(formatList);
+      layout->addWidget(label);
+      layout->addWidget(formatList);
+      auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
+      buttons->button(QDialogButtonBox::Ok)->setText(tr("Add"));
+      layout->addWidget(buttons);
+      connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+      connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+      connect(dialog, &QDialog::accepted, this, [this, formatList, options]()
       {
-        const int index = formatNames.indexOf(name);
-        if (index >= 0 && options.at(index))
+        const int index = formatList->currentRow();
+        if (index >= 0 && index < options.size() && options.at(index))
         {
           m_controller->addNewCoordinateResultForOption(options.at(index).data());
         }
