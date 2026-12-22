@@ -42,6 +42,9 @@
 // Qt headers
 #include <QKeyEvent>
 #include <QtGlobal>
+#ifdef WIDGETS_ARCGISRUNTIME_TOOLKIT
+#include <QWidget>
+#endif
 
 namespace Esri::ArcGISRuntime::Toolkit
 {
@@ -153,7 +156,8 @@ namespace Esri::ArcGISRuntime::Toolkit
       {
         if (nativeView)
         {
-          initializeInsetView(new MapWidgetToolkit);
+          // MapViewWidget creates its native window in its constructor, before the layout can adopt it.
+          initializeInsetView(new MapWidgetToolkit(qobject_cast<QWidget*>(parent())));
         }
         else
         {
