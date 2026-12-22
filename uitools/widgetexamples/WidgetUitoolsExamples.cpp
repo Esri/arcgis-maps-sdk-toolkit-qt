@@ -1,3 +1,4 @@
+
 /*******************************************************************************
  *  Copyright 2026 Esri
  *
@@ -146,24 +147,10 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
   resize(1000, 700);
   splitter->setSizes(QList<int>{240, 760});
 
-  connect(examplesButton, &QToolButton::toggled, this, [splitter, componentList, examplesButton, savedWidth = 240](bool visible) mutable
-  {
-    if (visible)
-    {
-      componentList->show();
-      splitter->setSizes(QList<int>{savedWidth, qMax(0, splitter->width() - savedWidth - splitter->handleWidth())});
-    }
-    else
-    {
-      savedWidth = splitter->sizes().first();
-      componentList->hide();
-    }
-
-    const QString label = visible ? tr("Hide examples") : tr("Show examples");
-    examplesButton->setText(label);
-    examplesButton->setAccessibleName(label);
-    examplesButton->setToolTip(label);
-  });
+  m_examplesSplitter = splitter;
+  m_componentList = componentList;
+  m_examplesButton = examplesButton;
+  connect(examplesButton, &QToolButton::toggled, this, &WidgetUitoolsExamples::setExamplesVisible);
 
   connect(componentList, &QListWidget::currentItemChanged, this, [this, componentList, componentTitle, demoPages](QListWidgetItem* current)
   {
@@ -221,6 +208,26 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
 }
 
 WidgetUitoolsExamples::~WidgetUitoolsExamples() = default;
+
+void WidgetUitoolsExamples::setExamplesVisible(bool visible)
+{
+  if (visible)
+  {
+    m_componentList->show();
+    m_examplesSplitter->setSizes(
+      QList<int>{m_savedExamplesWidth, qMax(0, m_examplesSplitter->width() - m_savedExamplesWidth - m_examplesSplitter->handleWidth())});
+  }
+  else
+  {
+    m_savedExamplesWidth = m_examplesSplitter->sizes().first();
+    m_componentList->hide();
+  }
+
+  const QString label = visible ? tr("Hide examples") : tr("Show examples");
+  m_examplesButton->setText(label);
+  m_examplesButton->setAccessibleName(label);
+  m_examplesButton->setToolTip(label);
+}
 
 void WidgetUitoolsExamples::showEvent(QShowEvent* event)
 {

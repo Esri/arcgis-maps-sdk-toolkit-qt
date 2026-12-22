@@ -20,6 +20,10 @@
 // Qt headers
 #include <QMainWindow>
 
+class QListWidget;
+class QSplitter;
+class QToolButton;
+
 class WidgetUitoolsExamples : public QMainWindow
 {
   Q_OBJECT
@@ -33,6 +37,12 @@ protected:
 
 private:
   void refreshScreen();
+  void setExamplesVisible(bool visible);
+
+  QSplitter* m_examplesSplitter = nullptr;
+  QListWidget* m_componentList = nullptr;
+  QToolButton* m_examplesButton = nullptr;
+  int m_savedExamplesWidth = 240;
 };
 
 #endif
