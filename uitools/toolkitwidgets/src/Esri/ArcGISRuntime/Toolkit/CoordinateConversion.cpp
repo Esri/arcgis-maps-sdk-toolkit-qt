@@ -132,6 +132,7 @@ namespace Esri::ArcGISRuntime::Toolkit
           m_controller->addNewCoordinateResultForOption(option);
         }
       });
+      dialog->adjustSize();
       dialog->open();
     });
 
