@@ -50,7 +50,10 @@ FloorFilterDemo::FloorFilterDemo(QWidget* parent) :
   filter->setAccessibleName(tr("Floor filter"));
   filter->setAutoFillBackground(true);
   filter->setFixedSize(300, 360);
-  filter->move(10, 10);
+  auto* overlayLayout = new QVBoxLayout(view);
+  overlayLayout->setContentsMargins(10, 10, 10, 10);
+  overlayLayout->addWidget(filter, 0, Qt::AlignLeft | Qt::AlignTop);
+  overlayLayout->addStretch();
   filter->setGeoViewWidget(view);
   filter->raise();
 
