@@ -30,7 +30,7 @@ public:
   explicit NorthArrowDemo(QWidget* parent = nullptr);
 
 private:
-  void initializePage(QTabWidget* views, int index);
+  void initializeGeoViewForTab(QTabWidget* views, int index);
 
   template<typename View>
   void initializeView(View* view, QWidget* page);

@@ -1,3 +1,4 @@
+
 /*******************************************************************************
  *  Copyright 2026 Esri
  *
@@ -51,72 +52,76 @@ OverviewMapDemo::OverviewMapDemo(QWidget* parent) :
   views->addTab(new QWidget(views), tr("Local Scene"));
   layout->addWidget(views);
 
-  const auto initializeView = [](auto* view, GeoModel* model, QWidget* page)
-  {
-    view->setObjectName(QStringLiteral("overviewMapMainView"));
-    view->setMinimumSize(320, 240);
-    auto* pageLayout = new QVBoxLayout(page);
-
-    // The overview follows the main view while remaining anchored in its corner.
-    auto* overview = new Toolkit::OverviewMap(view);
-    overview->setObjectName(QStringLiteral("overviewMap"));
-    overview->setAccessibleName(tr("Overview map"));
-    overview->setFixedSize(300, 200);
-    auto* overlayLayout = new QVBoxLayout(view);
-    overlayLayout->setContentsMargins(10, 10, 10, 10);
-    overlayLayout->addWidget(overview, 0, Qt::AlignLeft | Qt::AlignTop);
-    overlayLayout->addStretch();
-    overview->setGeoViewWidget(view);
-    overview->raise();
-
-    auto* status = new QLabel(tr("Loading basemap..."), page);
-    status->setObjectName(QStringLiteral("overviewMapStatus"));
-    status->setWordWrap(true);
-
-    connect(model, &GeoModel::doneLoading, page, [status](const Error& error)
-    {
-      status->setText(error.isEmpty() ? QString{} : tr("Load error: %1").arg(error.message()));
-      status->setVisible(!error.isEmpty());
-    });
-
-    pageLayout->addWidget(view, 1);
-    pageLayout->addWidget(status);
-  };
-
   // Create each native view only when its tab is first selected.
-  const auto initializePage = [views, initializeView](int index)
+  connect(views, &QTabWidget::currentChanged, this, [this, views](int index)
   {
-    QWidget* page = views->widget(index);
-    if (!page || page->layout())
-    {
-      return;
-    }
+    initializeGeoViewForTab(views, index);
+  });
+  initializeGeoViewForTab(views, 0);
+}
 
-    if (index == 0)
-    {
-      auto* view = new MapViewWidget(page);
-      view->setAccessibleName(tr("Overview demo map"));
-      auto* map = new Map(BasemapStyle::ArcGISCommunity, view);
-      view->setMap(map);
-      initializeView(view, map, page);
-    }
-    else if (index == 1)
-    {
-      auto* view = new SceneViewWidget(page);
-      view->setAccessibleName(tr("Overview demo global scene"));
-      auto* scene = new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISCommunity, view);
-      view->setArcGISScene(scene);
-      initializeView(view, scene, page);
-    }
-    else
-    {
-      auto* view = new LocalSceneViewWidget(page);
-      view->setAccessibleName(tr("Overview demo local scene"));
-      auto* scene = new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISCommunity, view);
-      view->setArcGISScene(scene);
-      initializeView(view, scene, page);
-    }
-  };
-  connect(views, &QTabWidget::currentChanged, this, initializePage);
-  initializePage(0);
+void OverviewMapDemo::initializeGeoViewForTab(QTabWidget* views, int index)
+{
+  QWidget* page = views->widget(index);
+  if (!page || page->layout())
+  {
+    return;
+  }
+
+  if (index == 0)
+  {
+    auto* view = new MapViewWidget(page);
+    view->setAccessibleName(tr("Overview demo map"));
+    auto* map = new Map(BasemapStyle::ArcGISCommunity, view);
+    view->setMap(map);
+    initializeView(view, map, page);
+  }
+  else if (index == 1)
+  {
+    auto* view = new SceneViewWidget(page);
+    view->setAccessibleName(tr("Overview demo global scene"));
+    auto* scene = new Scene(SceneViewingMode::Global, BasemapStyle::ArcGISCommunity, view);
+    view->setArcGISScene(scene);
+    initializeView(view, scene, page);
+  }
+  else
+  {
+    auto* view = new LocalSceneViewWidget(page);
+    view->setAccessibleName(tr("Overview demo local scene"));
+    auto* scene = new Scene(SceneViewingMode::Local, BasemapStyle::ArcGISCommunity, view);
+    view->setArcGISScene(scene);
+    initializeView(view, scene, page);
+  }
+}
+
+template<typename View>
+void OverviewMapDemo::initializeView(View* view, GeoModel* model, QWidget* page)
+{
+  view->setObjectName(QStringLiteral("overviewMapMainView"));
+  view->setMinimumSize(320, 240);
+  auto* pageLayout = new QVBoxLayout(page);
+
+  auto* overview = new Toolkit::OverviewMap(view);
+  overview->setObjectName(QStringLiteral("overviewMap"));
+  overview->setAccessibleName(tr("Overview map"));
+  overview->setFixedSize(300, 200);
+  auto* overlayLayout = new QVBoxLayout(view);
+  overlayLayout->setContentsMargins(10, 10, 10, 10);
+  overlayLayout->addWidget(overview, 0, Qt::AlignLeft | Qt::AlignTop);
+  overlayLayout->addStretch();
+  overview->setGeoViewWidget(view);
+  overview->raise();
+
+  auto* status = new QLabel(tr("Loading basemap..."), page);
+  status->setObjectName(QStringLiteral("overviewMapStatus"));
+  status->setWordWrap(true);
+
+  connect(model, &GeoModel::doneLoading, page, [status](const Error& error)
+  {
+    status->setText(error.isEmpty() ? QString{} : tr("Load error: %1").arg(error.message()));
+    status->setVisible(!error.isEmpty());
+  });
+
+  pageLayout->addWidget(view, 1);
+  pageLayout->addWidget(status);
 }

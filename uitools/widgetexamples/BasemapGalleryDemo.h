@@ -30,7 +30,7 @@ public:
   explicit BasemapGalleryDemo(QWidget* parent = nullptr);
 
 private:
-  void initializePage(QTabWidget* views, int index);
+  void initializeGeoViewForTab(QTabWidget* views, int index);
 
   template<typename View, typename Model>
   void initializeView(View* view, Model* model, QWidget* page);

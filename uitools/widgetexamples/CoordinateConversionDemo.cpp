@@ -1,3 +1,4 @@
+
 /*******************************************************************************
  *  Copyright 2026 Esri
  *
@@ -64,12 +65,12 @@ CoordinateConversionDemo::CoordinateConversionDemo(QWidget* parent) :
   // Defer native view creation until its tab is first selected.
   connect(views, &QTabWidget::currentChanged, this, [this, views](int index)
   {
-    initializePage(views, index);
+    initializeGeoViewForTab(views, index);
   });
-  initializePage(views, 0);
+  initializeGeoViewForTab(views, 0);
 }
 
-void CoordinateConversionDemo::initializePage(QTabWidget* views, int index)
+void CoordinateConversionDemo::initializeGeoViewForTab(QTabWidget* views, int index)
 {
   QWidget* page = views->widget(index);
   if (!page || page->layout())

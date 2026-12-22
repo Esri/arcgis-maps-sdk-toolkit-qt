@@ -1,3 +1,4 @@
+
 /*******************************************************************************
  *  Copyright 2026 Esri
  *
@@ -59,12 +60,12 @@ BasemapGalleryDemo::BasemapGalleryDemo(QWidget* parent) :
   // Create each native view only when its tab is first selected.
   connect(views, &QTabWidget::currentChanged, this, [this, views](int index)
   {
-    initializePage(views, index);
+    initializeGeoViewForTab(views, index);
   });
-  initializePage(views, views->currentIndex());
+  initializeGeoViewForTab(views, views->currentIndex());
 }
 
-void BasemapGalleryDemo::initializePage(QTabWidget* views, int index)
+void BasemapGalleryDemo::initializeGeoViewForTab(QTabWidget* views, int index)
 {
   QWidget* page = views->widget(index);
   if (!page || page->layout())
