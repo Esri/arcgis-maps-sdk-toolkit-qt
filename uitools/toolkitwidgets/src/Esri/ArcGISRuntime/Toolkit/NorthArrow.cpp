@@ -55,7 +55,6 @@ namespace Esri::ArcGISRuntime::Toolkit
   {
     setScaledContents(true);
     m_image = QPixmap(":/Esri/ArcGISRuntime/Toolkit/compass.svg");
-    setAttribute(Qt::WA_TranslucentBackground);
 
     if (!m_image.isNull())
     {

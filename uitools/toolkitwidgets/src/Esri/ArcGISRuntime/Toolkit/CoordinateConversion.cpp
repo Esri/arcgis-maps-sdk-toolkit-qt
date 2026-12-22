@@ -97,15 +97,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     connect(m_ui->addConversion, &QPushButton::clicked, this, [this]()
     {
       auto* formats = m_controller->coordinateFormats();
-      QStringList formatNames;
-      QList<QPointer<CoordinateConversionOption>> options;
-      for (int index = 0; index < formats->rowCount(); ++index)
-      {
-        auto* format = formats->element<CoordinateConversionOption>(formats->index(index));
-        formatNames.append(format->name());
-        options.append(format);
-      }
-      if (options.isEmpty())
+      if (formats->rowCount() == 0)
       {
         return;
       }
@@ -116,7 +108,14 @@ namespace Esri::ArcGISRuntime::Toolkit
       auto* layout = new QVBoxLayout(dialog);
       auto* label = new QLabel(tr("Coordinate &format:"), dialog);
       auto* formatList = new QListWidget(dialog);
-      formatList->addItems(formatNames);
+      for (int index = 0; index < formats->rowCount(); ++index)
+      {
+        auto* format = formats->element<CoordinateConversionOption>(formats->index(index));
+        if (format)
+        {
+          formatList->addItem(format->name());
+        }
+      }
       formatList->setCurrentRow(0);
       label->setBuddy(formatList);
       layout->addWidget(label);
@@ -126,12 +125,11 @@ namespace Esri::ArcGISRuntime::Toolkit
       layout->addWidget(buttons);
       connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
       connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
-      connect(dialog, &QDialog::accepted, this, [this, formatList, options]()
+      connect(dialog, &QDialog::accepted, this, [this, formatList]()
       {
-        const int index = formatList->currentRow();
-        if (index >= 0 && index < options.size() && options.at(index))
+        if (auto* option = m_controller->getOption(formatList->currentRow()))
         {
-          m_controller->addNewCoordinateResultForOption(options.at(index).data());
+          m_controller->addNewCoordinateResultForOption(option);
         }
       });
       dialog->open();
