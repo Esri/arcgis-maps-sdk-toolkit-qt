@@ -269,7 +269,7 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
   void CoordinateConversion::addContextMenu(const QPoint& point)
   {
-    auto* menu = new QMenu(m_ui->resultsView);
+    auto* menu = new QMenu(window());
     connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
     auto* addMenu = menu->addMenu(tr("Add..."));
     populateConversionMenu(addMenu);
