@@ -1,3 +1,4 @@
+
 /*******************************************************************************
  *  Copyright 2026 Esri
  *
@@ -62,7 +63,10 @@ OverviewMapDemo::OverviewMapDemo(QWidget* parent) :
     overview->setObjectName(QStringLiteral("overviewMap"));
     overview->setAccessibleName(tr("Overview map"));
     overview->setFixedSize(300, 200);
-    overview->move(10, 10);
+    auto* overlayLayout = new QVBoxLayout(view);
+    overlayLayout->setContentsMargins(10, 10, 10, 10);
+    overlayLayout->addWidget(overview, 0, Qt::AlignLeft | Qt::AlignTop);
+    overlayLayout->addStretch();
     overview->setGeoViewWidget(view);
     overview->raise();
 
