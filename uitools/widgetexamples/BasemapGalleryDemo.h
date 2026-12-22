@@ -36,4 +36,4 @@ private:
   void initializeView(View* view, Model* model, QWidget* page);
 };
 
-#endif
+#endif // WIDGETUITOOLSEXAMPLES_BASEMAPGALLERYDEMO_H
