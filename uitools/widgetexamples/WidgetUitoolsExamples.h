@@ -27,6 +27,12 @@ class WidgetUitoolsExamples : public QMainWindow
 public:
   explicit WidgetUitoolsExamples(QWidget* parent = nullptr);
   ~WidgetUitoolsExamples() override;
+
+protected:
+  void showEvent(QShowEvent* event) override;
+
+private:
+  void refreshScreen();
 };
 
 #endif

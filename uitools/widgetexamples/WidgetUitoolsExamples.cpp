@@ -24,12 +24,14 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QPainter>
+#include <QShowEvent>
 #include <QSplitter>
 #include <QStackedWidget>
 #include <QStringList>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
+#include <QWindow>
 
 // Other headers
 #include "BasemapGalleryDemo.h"
@@ -219,3 +221,22 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
 }
 
 WidgetUitoolsExamples::~WidgetUitoolsExamples() = default;
+
+void WidgetUitoolsExamples::showEvent(QShowEvent* event)
+{
+  QMainWindow::showEvent(event);
+  if (auto* handle = windowHandle())
+  {
+    connect(handle, &QWindow::screenChanged, this, &WidgetUitoolsExamples::refreshScreen,
+            static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::UniqueConnection));
+  }
+}
+
+void WidgetUitoolsExamples::refreshScreen()
+{
+  centralWidget()->update();
+  if (auto* componentList = findChild<QListWidget*>(QStringLiteral("componentList")))
+  {
+    componentList->viewport()->update();
+  }
+}
