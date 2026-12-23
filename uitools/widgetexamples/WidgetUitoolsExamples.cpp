@@ -168,29 +168,28 @@ WidgetUitoolsExamples::WidgetUitoolsExamples(QWidget* parent) :
     {
       QWidget* demo = nullptr;
       const int row = componentList->row(current);
-      if (row == 0)
+      switch (row)
       {
-        demo = new BasemapGalleryDemo(demoPages);
-      }
-      else if (row == 1)
-      {
-        demo = new BookmarksViewDemo(demoPages);
-      }
-      else if (row == 2)
-      {
-        demo = new CoordinateConversionDemo(demoPages);
-      }
-      else if (row == 3)
-      {
-        demo = new FloorFilterDemo(demoPages);
-      }
-      else if (row == 4)
-      {
-        demo = new NorthArrowDemo(demoPages);
-      }
-      else if (row == 5)
-      {
-        demo = new OverviewMapDemo(demoPages);
+        case 0:
+          demo = new BasemapGalleryDemo(demoPages);
+          break;
+        case 1:
+          demo = new BookmarksViewDemo(demoPages);
+          break;
+        case 2:
+          demo = new CoordinateConversionDemo(demoPages);
+          break;
+        case 3:
+          demo = new FloorFilterDemo(demoPages);
+          break;
+        case 4:
+          demo = new NorthArrowDemo(demoPages);
+          break;
+        case 5:
+          demo = new OverviewMapDemo(demoPages);
+          break;
+        default:
+          break;
       }
 
       if (demo)
