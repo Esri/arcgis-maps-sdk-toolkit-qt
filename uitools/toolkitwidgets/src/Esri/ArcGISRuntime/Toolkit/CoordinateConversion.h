@@ -63,12 +63,18 @@ namespace Esri::ArcGISRuntime
 
       CoordinateConversionController* controller() const;
 
+    protected:
+      void changeEvent(QEvent* event) override;
+
     private slots:
       void addContextMenu(const QPoint& point);
 
       void flash();
 
     private:
+      void updateIcons();
+      void populateConversionMenu(QMenu* menu);
+
       CoordinateConversionController* m_controller = nullptr;
       QMenu* m_resultsMenu = nullptr;
       QPointer<Flash> m_flash;

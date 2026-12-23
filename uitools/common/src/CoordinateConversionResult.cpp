@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  *  Copyright 2012-2020 Esri
  *
@@ -100,7 +99,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   void CoordinateConversionResult::updateCoordinatePoint(const Point& point)
   {
-    if (!m_type)
+    if (!m_type || point.isEmpty())
     {
       m_notation = "";
     }

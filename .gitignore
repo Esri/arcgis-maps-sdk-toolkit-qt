@@ -156,3 +156,4 @@ Plugin/CppApi/output/
 Makefile*
 
 uitools/examples/build
+/uitools/widgetexamples/build/

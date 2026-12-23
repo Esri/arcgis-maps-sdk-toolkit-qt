@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  *  Copyright 2012-2021 Esri
  *
@@ -31,6 +30,7 @@
 
 // Qt headers
 #include <QFuture>
+#include <QFutureWatcher>
 #include <QIcon>
 
 #ifdef CPP_ARCGISRUNTIME_TOOLKIT
@@ -177,16 +177,17 @@ namespace Esri::ArcGISRuntime::Toolkit
           return;
         }
 
-        // fetchThumbnailAsync returns a single future, so don't keep attaching continuations
-        // if it's already running
-        auto future = item->fetchThumbnailAsync();
-        if (!future.isRunning())
+        // Observe completion without replacing the image provider's continuation.
+        auto* watcher = new QFutureWatcher<QImage>(this);
+        connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, basemap, watcher]()
         {
-          future.then(this, [this](const QImage&)
+          watcher->deleteLater();
+          if (m_basemap == basemap)
           {
-            emit basemapChanged();
-          });
-        }
+            emit thumbnailChanged();
+          }
+        });
+        watcher->setFuture(item->fetchThumbnailAsync());
       });
     }
     emit basemapChanged();

@@ -20,6 +20,10 @@ set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg WebEngineWidgets Widgets Graphs NetworkAuth)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Qt6 REQUIRED COMPONENTS OpenGLWidgets)
+endif()
+
 qt_standard_project_setup()
 
 qt_add_library(libtoolkitwidgets STATIC
@@ -77,6 +81,10 @@ target_link_libraries(libtoolkitwidgets PRIVATE
     Qt6::NetworkAuth
     ArcGISRuntime::Cpp
 )
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(libtoolkitwidgets PRIVATE Qt6::OpenGLWidgets)
+endif()
 
 qt_add_resources(libtoolkitwidgets "ESRI_ARCGISRUNTIME_TOOLKIT_COMMON_IMAGES"
     PREFIX
