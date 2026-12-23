@@ -29,7 +29,7 @@ namespace Esri::ArcGISRuntime
   namespace Toolkit
   {
     class CoordinateConversion;
-  }
+  } // namespace Toolkit
 } // namespace Esri::ArcGISRuntime
 
 class CoordinateConversionDemo : public QWidget

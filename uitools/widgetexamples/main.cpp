@@ -29,7 +29,7 @@ using namespace Esri::ArcGISRuntime;
 
 int main(int argc, char* argv[])
 {
-  QApplication application(argc, argv);
+  const QApplication application(argc, argv);
 
   const QString accessToken = qEnvironmentVariable("ARCGIS_RUNTIME_API_KEY");
   if (accessToken.isEmpty())
@@ -45,5 +45,5 @@ int main(int argc, char* argv[])
   applicationWindow.setMinimumSize(800, 600);
   applicationWindow.showMaximized();
 
-  return application.exec();
+  return QApplication::exec();
 }

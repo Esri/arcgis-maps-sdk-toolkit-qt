@@ -9,7 +9,7 @@ class QTabWidget;
 namespace Esri::ArcGISRuntime
 {
   class GeoModel;
-}
+} // namespace Esri::ArcGISRuntime
 
 class OverviewMapDemo : public QWidget
 {

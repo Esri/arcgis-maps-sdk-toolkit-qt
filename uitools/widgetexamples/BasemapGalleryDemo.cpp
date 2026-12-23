@@ -160,7 +160,7 @@ void BasemapGalleryDemo::initializeView(View* view, Model* model, QWidget* page)
     disconnect(loadConnection);
     loadConnection = {};
 
-    Basemap* basemap = model->basemap();
+    const Basemap* basemap = model->basemap();
     modelStatus->setText(tr("Loading basemap..."));
     if (!basemap)
     {
