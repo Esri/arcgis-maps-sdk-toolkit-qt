@@ -33,18 +33,24 @@ namespace Esri::ArcGISRuntime
 namespace Esri::ArcGISRuntime::Toolkit
 {
 
+#ifdef WIDGETS_ARCGISRUNTIME_TOOLKIT
+  using OverviewMapInsetView = QWidget;
+#else
+  using OverviewMapInsetView = MapViewToolkit;
+#endif
+
   class OverviewMapController : public QObject
   {
     Q_OBJECT
     Q_PROPERTY(QObject* geoView READ geoView WRITE setGeoView NOTIFY geoViewChanged)
-    Q_PROPERTY(QObject* insetView READ insetView CONSTANT)
+    Q_PROPERTY(QObject* insetView READ insetView NOTIFY insetViewChanged)
     Q_PROPERTY(double scaleFactor READ scaleFactor WRITE setScaleFactor NOTIFY scaleFactorChanged)
   public:
     Q_INVOKABLE OverviewMapController(QObject* parent = nullptr);
 
     ~OverviewMapController() override;
 
-    MapViewToolkit* insetView() const;
+    OverviewMapInsetView* insetView() const;
 
     QObject* geoView() const;
     void setGeoView(QObject* geoView);
@@ -57,6 +63,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   signals:
     void geoViewChanged();
+    void insetViewChanged();
     void scaleFactorChanged();
     void symbolChanged();
 
@@ -69,7 +76,11 @@ namespace Esri::ArcGISRuntime::Toolkit
     void applySceneNavigationToInset(SceneViewToolkit* view);
     void applyLocalSceneNavigationToInset(LocalSceneViewToolkit* view);
 
-    void disableInteractions();
+    template<typename View>
+    void initializeInsetView(View* view);
+
+    template<typename View>
+    void disableInteractions(View* view);
 
     void resetNavigationSynchronization();
     void startGeoViewNavigationUpdate(const QFuture<bool>& future);
@@ -91,7 +102,8 @@ namespace Esri::ArcGISRuntime::Toolkit
   private:
     QFutureWatcher<bool> m_setViewpointWatcher;
     QFutureWatcher<bool> m_setViewpointInsetWatcher;
-    MapViewToolkit* m_insetView = nullptr;
+    OverviewMapInsetView* m_insetViewObject = nullptr;
+    MapView* m_insetView = nullptr;
     QObject* m_geoView = nullptr;
     Graphic* m_reticle = nullptr;
     double m_scaleFactor = 25.0;

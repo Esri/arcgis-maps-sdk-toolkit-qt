@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  *  Copyright 2012-2020 Esri
  *
@@ -35,9 +34,18 @@
 #include <SceneGraphicsView.h>
 
 // Qt headers
+#include <QAbstractButton>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QEvent>
 #include <QGraphicsView>
+#include <QIcon>
 #include <QItemDelegate>
+#include <QLabel>
+#include <QListWidget>
 #include <QMenu>
+#include <QPainter>
+#include <QVBoxLayout>
 
 // std headers
 #include <cmath>
@@ -71,6 +79,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_ui(new Ui::CoordinateConversion)
   {
     m_ui->setupUi(this);
+    updateIcons();
 
     auto coordinateEditDelegate = new CoordinateEditDelegate(m_ui->resultsView);
     coordinateEditDelegate->setController(m_controller);
@@ -84,6 +93,48 @@ namespace Esri::ArcGISRuntime::Toolkit
 
     m_ui->resultsView->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_ui->resultsView, &QTableView::customContextMenuRequested, this, &CoordinateConversion::addContextMenu);
+
+    connect(m_ui->addConversion, &QPushButton::clicked, this, [this]()
+    {
+      auto* formats = m_controller->coordinateFormats();
+      if (formats->rowCount() == 0)
+      {
+        return;
+      }
+
+      auto* dialog = new QDialog(this);
+      dialog->setAttribute(Qt::WA_DeleteOnClose);
+      dialog->setWindowTitle(tr("Add conversion"));
+      auto* layout = new QVBoxLayout(dialog);
+      auto* label = new QLabel(tr("Coordinate &format:"), dialog);
+      auto* formatList = new QListWidget(dialog);
+      for (int index = 0; index < formats->rowCount(); ++index)
+      {
+        auto* format = formats->element<CoordinateConversionOption>(formats->index(index));
+        if (format)
+        {
+          formatList->addItem(format->name());
+        }
+      }
+      formatList->setCurrentRow(0);
+      label->setBuddy(formatList);
+      layout->addWidget(label);
+      layout->addWidget(formatList);
+      auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, dialog);
+      buttons->button(QDialogButtonBox::Ok)->setText(tr("Add"));
+      layout->addWidget(buttons);
+      connect(buttons, &QDialogButtonBox::accepted, dialog, &QDialog::accept);
+      connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::reject);
+      connect(dialog, &QDialog::accepted, this, [this, formatList]()
+      {
+        if (auto* option = m_controller->getOption(formatList->currentRow()))
+        {
+          m_controller->addNewCoordinateResultForOption(option);
+        }
+      });
+      dialog->adjustSize();
+      dialog->open();
+    });
 
     connect(m_ui->captureMode, &QCheckBox::toggled, m_controller, &CoordinateConversionController::setInPickingMode);
 
@@ -104,6 +155,39 @@ namespace Esri::ArcGISRuntime::Toolkit
   {
     delete m_flash;
     delete m_ui;
+  }
+
+  void CoordinateConversion::changeEvent(QEvent* event)
+  {
+    QFrame::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange || event->type() == QEvent::ApplicationPaletteChange ||
+        event->type() == QEvent::DevicePixelRatioChange)
+    {
+      updateIcons();
+    }
+  }
+
+  void CoordinateConversion::updateIcons()
+  {
+    const auto setIcon = [](QAbstractButton* button, const QString& resource)
+    {
+      const QIcon source(resource);
+      QIcon icon;
+      for (const QIcon::Mode mode : {QIcon::Normal, QIcon::Disabled})
+      {
+        QPixmap pixmap = source.pixmap(button->iconSize(), button->devicePixelRatioF());
+        QPainter painter(&pixmap);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(pixmap.rect(),
+                         button->palette().color(mode == QIcon::Disabled ? QPalette::Disabled : QPalette::Active, QPalette::ButtonText));
+        painter.end();
+        icon.addPixmap(pixmap, mode);
+      }
+      button->setIcon(icon);
+    };
+    setIcon(m_ui->zoomTo, QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/layer-zoom-to.svg"));
+    setIcon(m_ui->flash, QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/flash.svg"));
+    setIcon(m_ui->captureMode, QStringLiteral(":/Esri/ArcGISRuntime/Toolkit/cursor-click.svg"));
   }
 
   /*!
@@ -160,6 +244,23 @@ namespace Esri::ArcGISRuntime::Toolkit
     return m_controller;
   }
 
+  void CoordinateConversion::populateConversionMenu(QMenu* menu)
+  {
+    auto* formats = m_controller->coordinateFormats();
+    const int rowCount = formats->rowCount();
+    for (int index = 0; index < rowCount; ++index)
+    {
+      auto* format = formats->element<CoordinateConversionOption>(formats->index(index));
+      menu->addAction(format->name(), m_controller, [this, option = QPointer<CoordinateConversionOption>(format)]()
+      {
+        if (option)
+        {
+          m_controller->addNewCoordinateResultForOption(option.data());
+        }
+      });
+    }
+  }
+
   /*!
     \internal
     \brief Bring up the context menu at the given point.
@@ -169,27 +270,10 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
   void CoordinateConversion::addContextMenu(const QPoint& point)
   {
-    auto menu = new QMenu(m_ui->resultsView);
-
-    // Create context meny for all current Options.
-    QMenu* addMenu = new QMenu(menu);
-    addMenu->setTitle("Add...");
-    auto formats = m_controller->coordinateFormats();
-    const int rowCount = formats->rowCount();
-    for (int i = 0; i < rowCount; ++i)
-    {
-      auto format = formats->element<CoordinateConversionOption>(formats->index(i));
-      addMenu->addAction(format->name(), m_controller, [this, menu, f(QPointer<CoordinateConversionOption>(format))]()
-      {
-        if (f)
-        {
-          m_controller->addNewCoordinateResultForOption(f.data());
-        }
-
-        menu->deleteLater();
-      });
-    }
-    menu->addMenu(addMenu);
+    auto* menu = new QMenu(window());
+    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    auto* addMenu = menu->addMenu(tr("Add..."));
+    populateConversionMenu(addMenu);
 
     // If the user clicked on an index, give them the option to delete it.
     auto index = m_ui->resultsView->indexAt(point);

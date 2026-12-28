@@ -61,6 +61,16 @@
     </spacer>
    </item>
    <item row="1" column="0" colspan="4">
+    <widget class="QPushButton" name="addConversion">
+     <property name="text">
+      <string>&amp;Add conversion</string>
+     </property>
+     <property name="accessibleName">
+      <string>Add conversion</string>
+     </property>
+    </widget>
+     </item>
+     <item row="2" column="0" colspan="4">
     <widget class="QTableView" name="resultsView">
      <property name="horizontalScrollBarPolicy">
       <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
