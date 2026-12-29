@@ -468,7 +468,7 @@ Pane {
 
             Frame {
                 id: startingPointWarning
-                readonly property color warningAccent: "gold"
+                readonly property color warningAccent: controller.isInsufficientStartingPoints ? "gold" : palette.highlight
                 visible: controller.isInsufficientStartingPoints || controller.isAboveMinimumStartingPoint
                 Layout.fillWidth: true
                 implicitHeight: warningRow.implicitHeight + 18
@@ -488,7 +488,7 @@ Pane {
                     spacing: 8
 
                     Label {
-                        text: "\u26a0\ufe0e"
+                        text: controller.isInsufficientStartingPoints ? "\u26a0\ufe0e" : "\u24d8"
                         font.pixelSize: 32
                         color: startingPointWarning.warningAccent
                         Accessible.ignored: true
