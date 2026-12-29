@@ -23,7 +23,6 @@ Rectangle {
     property real offset
     property real progress
     property real visualProgress
-    property bool enabled
     scale: control.horizontal && control.mirrored ? -1 : 1
     property bool isHoveredAndEnabled: control.hovered && control.enabled
 
