@@ -18,7 +18,6 @@ import Esri.ArcGISRuntime.Toolkit.Controller
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 ListView {
     id: fieldsPopupElementView
@@ -28,59 +27,62 @@ ListView {
     This class is an internal implementation detail and is subject to change.
     */
     property var controller: null
-    property bool assetDetails: false
 
-    height: contentHeight
+    height: count > 0 ? contentHeight : 0
     interactive: false
-    model: {
-        if (!controller)
-            return null;
-        const fields = controller.labelsAndValues;
-        return assetDetails ? fields.filter(field => String(field.formattedValue ?? "").trim().length > 0) : fields;
-    }
+    model: controller ? controller.labelsAndValues.filter(field => String(field.label ?? "").trim().length > 0
+                                                                || String(field.formattedValue ?? "").trim().length > 0) : null
     clip: true
     focus: true
-    spacing: assetDetails ? 0 : 10
 
-    header: Label {
-        text: controller ? controller.title : null
-        height: fieldsPopupElementView.assetDetails && !text.trim() ? 0 : implicitHeight
-        wrapMode: Text.WordWrap
-        width: parent.width
-        font.pixelSize: 20
-        rightPadding: 10
-        leftPadding: 10
+    header: count > 0 && controller && controller.title.trim().length > 0 ? fieldHeader : null
+
+    Component {
+        id: fieldHeader
+        Label {
+            text: fieldsPopupElementView.controller?.title ?? ""
+            wrapMode: Text.WordWrap
+            width: fieldsPopupElementView.width
+            font.pixelSize: 20
+            rightPadding: 10
+            leftPadding: 10
+        }
     }
 
     delegate: Rectangle {
         width: parent.width
-        height: fieldContent.implicitHeight + 2 * fieldContent.y
-        color: fieldsPopupElementView.assetDetails && index % 2 === 1 ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.06) : "transparent"
+        height: Math.max(fieldLabel.implicitHeight, fieldValue.implicitHeight) + 12
+        color: index % 2 === 1 ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.06) : "transparent"
 
-        Column {
-            id: fieldContent
+        Row {
             width: parent.width
-            y: fieldsPopupElementView.assetDetails ? 6 : 0
-            MenuSeparator {
-                visible: !fieldsPopupElementView.assetDetails
-                width: parent.width
-                leftPadding: 20
-                rightPadding: 10
-            }
             Label {
-                text: model.modelData["label"]
-                wrapMode: Text.WordWrap
-                width: parent.width
+                id: fieldLabel
+                y: 6
+                text: model.modelData["label"] ?? ""
+                wrapMode: Text.Wrap
+                width: Math.max(0, (parent.width - divider.width) * 0.4)
                 font.weight: Font.Bold
                 rightPadding: 10
-                leftPadding: 20
+                leftPadding: 10
             }
+
+            Rectangle {
+                id: divider
+                width: 2
+                height: parent.parent.height
+                color: palette.text
+                opacity: 0.15
+            }
+
             Label {
-                text: model.modelData["formattedValue"]
-                wrapMode: Text.WordWrap
-                width: parent.width
+                id: fieldValue
+                y: 6
+                width: Math.max(0, parent.width - fieldLabel.width - divider.width)
+                text: model.modelData["formattedValue"] ?? ""
+                wrapMode: Text.Wrap
                 rightPadding: 10
-                leftPadding: 20
+                leftPadding: 10
                 Component.onCompleted: {
                     // Checks to see if the formatted value is a hyperlink.
                     // If it is, it will modify the text to be a clickable link

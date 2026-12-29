@@ -177,8 +177,6 @@ Page {
 
     implicitHeight: 300 + padding
 
-    property bool __assetDetails: false
-
     spacing: 5
     leftPadding: popupView.spacing
     rightPadding: popupView.spacing
@@ -187,7 +185,7 @@ Page {
 
     // Title Header
     header: Label {
-        visible: !popupView.__assetDetails || popupView.title.trim().length > 0
+        visible: popupView.title.trim().length > 0
         textFormat: Text.StyledText
         text: `<h2>${popupView.title}</h2>`
         horizontalAlignment: Text.AlignHCenter
@@ -211,7 +209,7 @@ Page {
 
             ScrollBar.vertical: ScrollBar {
                 id: detailsBar
-                policy: popupView.__assetDetails && elementsView.contentHeight > elementsView.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                policy: elementsView.contentHeight > elementsView.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
             }
 
             anchors.fill: parent
@@ -280,19 +278,9 @@ Page {
 
                 Component {
                     id: fieldsPopupElementView
-                    Column {
-                        MenuSeparator {
-                            visible: !popupView.__assetDetails
-                            width: elementsView.elementWidth
-                            leftPadding: 10
-                            rightPadding: 10
-                        }
-
-                        FieldsPopupElementView {
-                            controller: listModelData
-                            assetDetails: popupView.__assetDetails
-                            width: elementsView.elementWidth
-                        }
+                    FieldsPopupElementView {
+                        controller: listModelData
+                        width: elementsView.elementWidth
                     }
                 }
             }

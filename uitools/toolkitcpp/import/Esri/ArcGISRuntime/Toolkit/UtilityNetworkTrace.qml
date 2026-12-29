@@ -401,7 +401,6 @@ Pane {
                     Layout.minimumHeight: 0
                     Layout.preferredHeight: 0
                     popup: visible ? (startPointList.itemAt(gridLayoutTrace.inspectedIndex) as StartingPointPane)?.detailsPopup ?? null : null
-                    __assetDetails: true
                     closeCallback: null
                 }
             }
