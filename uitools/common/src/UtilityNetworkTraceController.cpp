@@ -91,67 +91,63 @@ using namespace Esri::ArcGISRuntime::Authentication;
 
 namespace Esri::ArcGISRuntime::Toolkit
 {
-
-  namespace
+  /*!
+    \internal
+    \brief Manages the connection between Controller \a self and GeoView \a geoView.
+    Attempts to call functor `f` if/when the UtilityNetwork within the geoModel is loaded.
+    This may also cause the geoModel itself to load.
+    Will continue to call `f` every time a mapChanged signal is triggered on
+    the GeoView.
+   */
+  template<typename GeoViewToolkit, typename Func>
+  static void connectToGeoView(GeoViewToolkit* geoView, UtilityNetworkTraceController* self, Func&& f)
   {
-    /*!
-      \internal
-      \brief Manages the connection between Controller \a self and GeoView \a geoView.
-      Attempts to call functor `f` if/when the UtilityNetwork within the geoModel is loaded.
-      This may also cause the geoModel itself to load.
-      Will continue to call `f` every time a mapChanged signal is triggered on
-      the GeoView.
-     */
-    template<typename GeoViewToolkit, typename Func>
-    static void connectToGeoView(GeoViewToolkit* geoView, UtilityNetworkTraceController* self, Func&& f)
+    static_assert(std::is_same_v<GeoViewToolkit, MapViewToolkit>, "Must be connected to a MapView");
+
+    auto connectToGeoModel = [self, geoView, f = std::forward<Func>(f)]
     {
-      static_assert(std::is_same_v<GeoViewToolkit, MapViewToolkit>, "Must be connected to a MapView");
-
-      auto connectToGeoModel = [self, geoView, f = std::forward<Func>(f)]
+      auto model = getGeoModel(geoView);
+      if (!model)
       {
-        auto model = getGeoModel(geoView);
-        if (!model)
-        {
-          return;
-        }
+        return;
+      }
 
-        // Here we attempt to call `f` if/when both the GeoModel and UtilityNetwork are loaded.
-        // This may happen immediately or asyncnronously. This can be interrupted if GeoView or
-        // GeoModel changes in the interim.
-        auto c = doOnLoaded(model, self, [self, model, geoView, f = std::move(f)]()
-        {
-          auto utilityNetworks = model->utilityNetworks();
+      // Here we attempt to call `f` if/when both the GeoModel and UtilityNetwork are loaded.
+      // This may happen immediately or asyncnronously. This can be interrupted if GeoView or
+      // GeoModel changes in the interim.
+      auto c = doOnLoaded(model, self, [self, model, geoView, f = std::move(f)]()
+      {
+        auto utilityNetworks = model->utilityNetworks();
 
-          for (const auto utilityNetwork : *utilityNetworks)
+        for (const auto utilityNetwork : *utilityNetworks)
+        {
+          if (!utilityNetwork)
           {
-            if (!utilityNetwork)
-            {
-              continue;
-            }
-
-            auto c2 = doOnLoaded(utilityNetwork, self, [f = std::move(f)]
-            {
-              f();
-            });
-            // Destroy the connection `c` if the map changes, or the geoView changes.
-            // This means the connection is only relevant for as long as the model/view is relavant to
-            // the UtilityNetworkTraceController.
-            disconnectOnSignal(geoView, getGeoModelChangedSignal(geoView), self, c2);
-            disconnectOnSignal(self, &UtilityNetworkTraceController::geoViewChanged, self, c2);
+            continue;
           }
-        });
 
-        // Destroy the connection `c` if the map changes, or the geoView changes. This means
-        // the connection is only relevant for as long as the model/view is relavant to the UtilityNetworkTraceController.
-        disconnectOnSignal(geoView, getGeoModelChangedSignal(geoView), self, c);
-        disconnectOnSignal(self, &UtilityNetworkTraceController::geoViewChanged, self, c);
-      };
+          auto c2 = doOnLoaded(utilityNetwork, self, [f = std::move(f)]
+          {
+            f();
+          });
+          // Destroy the connection `c` if the map changes, or the geoView changes.
+          // This means the connection is only relevant for as long as the model/view is relavant to
+          // the UtilityNetworkTraceController.
+          disconnectOnSignal(geoView, getGeoModelChangedSignal(geoView), self, c2);
+          disconnectOnSignal(self, &UtilityNetworkTraceController::geoViewChanged, self, c2);
+        }
+      });
 
-      // Hooks up to any geoModels that appear when the mapView changed signal is called.
-      QObject::connect(geoView, getGeoModelChangedSignal(geoView), self, connectToGeoModel);
-      connectToGeoModel();
-    }
-  } // namespace
+      // Destroy the connection `c` if the map changes, or the geoView changes. This means
+      // the connection is only relevant for as long as the model/view is relavant to the UtilityNetworkTraceController.
+      disconnectOnSignal(geoView, getGeoModelChangedSignal(geoView), self, c);
+      disconnectOnSignal(self, &UtilityNetworkTraceController::geoViewChanged, self, c);
+    };
+
+    // Hooks up to any geoModels that appear when the mapView changed signal is called.
+    QObject::connect(geoView, getGeoModelChangedSignal(geoView), self, connectToGeoModel);
+    connectToGeoModel();
+  }
 
   /*!
     \class Esri::ArcGISRuntime::Toolkit::UtilityNetworkTraceController
@@ -619,7 +615,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
         geometry = polyline;
         // compute how far the clicked location is along the edge feature
-        double fractionAlongEdge = GeometryEngine::fractionAlong(polyline, mapPoint, -1);
+        const double fractionAlongEdge = GeometryEngine::fractionAlong(polyline, mapPoint, -1);
         if (!std::isnan(fractionAlongEdge))
         {
           // set the fraction along edge
@@ -630,7 +626,7 @@ namespace Esri::ArcGISRuntime::Toolkit
                utilityElement->assetType()->terminalConfiguration() != nullptr)
       {
         auto* utilityTerminalConfiguration = utilityElement->assetType()->terminalConfiguration();
-        QList<UtilityTerminal*> terminals = utilityTerminalConfiguration->terminals();
+        const QList<UtilityTerminal*> terminals = utilityTerminalConfiguration->terminals();
         if (terminals.size() > 1)
         {
           // The user can select between multiple terminals, but by default the first one is selected
@@ -647,20 +643,10 @@ namespace Esri::ArcGISRuntime::Toolkit
       auto* symbol = renderer ? renderer->symbol(identifiedFeature) : nullptr;
 
       m_startingPointsGraphicsOverlay->graphics()->append(graphic);
-      if (!symbol)
-      {
-        // Adding with null symbol
-        const auto extent = featureLayer ? featureLayer->fullExtent() : graphic->geometry().extent();
-        m_startingPoints->addStartingPoint(new UtilityNetworkTraceStartingPoint(utilityElement, graphic, symbol, extent, m_startingPointParent));
-        emit startingPointsChanged();
-      }
-      else
-      {
-        // Adding with extent
-        m_startingPoints->addStartingPoint(
-          new UtilityNetworkTraceStartingPoint(utilityElement, graphic, symbol, graphic->geometry().extent(), m_startingPointParent));
-        emit startingPointsChanged();
-      }
+      const auto extent = !symbol && featureLayer ? featureLayer->fullExtent() : graphic->geometry().extent();
+      auto* startingPoint = new UtilityNetworkTraceStartingPoint(utilityElement, graphic, symbol, extent, m_startingPointParent);
+      m_startingPoints->addStartingPoint(startingPoint, identifiedFeature);
+      emit startingPointsChanged();
     }
   }
 

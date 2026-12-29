@@ -18,7 +18,9 @@
 
 #include "UtilityNetworkTraceStartingPoint.h"
 
+#include <ArcGISFeature.h>
 #include <PictureMarkerSymbol.h>
+#include <Popup.h>
 #include <Symbol.h>
 #include <UtilityElement.h>
 
@@ -123,6 +125,8 @@ namespace Esri::ArcGISRuntime::Toolkit
         return startingPoint->selectedTerminalIndex();
       case FeatureSwatchRole:
         return row.swatch;
+      case AssetPopupRole:
+        return QVariant::fromValue(row.popup);
       default:
         qDebug() << "Incorrect UtilityNetworkTraceStartingPointsModel data.";
     }
@@ -166,12 +170,13 @@ namespace Esri::ArcGISRuntime::Toolkit
     }
   }
 
-  void UtilityNetworkTraceStartingPointsModel::addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint)
+  void UtilityNetworkTraceStartingPointsModel::addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint, ArcGISFeature* feature)
   {
+    auto* popup = feature ? new Popup(feature, startingPoint) : nullptr;
     const int count = static_cast<int>(m_data.size());
     beginInsertRows(QModelIndex(), count, count);
 
-    m_data.push_back({startingPoint, {}});
+    m_data.push_back({startingPoint, popup, {}});
     const QPersistentModelIndex pointIndex(index(count));
 
     endInsertRows();
@@ -265,5 +270,6 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_roles[MultipleTerminalNamesRole] = "multipleTerminalNames";
     m_roles[SelectedTerminalIndexRole] = "selectedTerminalIndex";
     m_roles[FeatureSwatchRole] = "featureSwatch";
+    m_roles[AssetPopupRole] = "assetPopup";
   }
 } // namespace Esri::ArcGISRuntime::Toolkit
