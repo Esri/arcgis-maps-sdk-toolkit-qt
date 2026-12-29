@@ -48,6 +48,7 @@ namespace Esri::ArcGISRuntime
         HasMultipleTerminalsRole = Qt::UserRole + 5,
         MultipleTerminalNamesRole = Qt::UserRole + 6,
         SelectedTerminalIndexRole = Qt::UserRole + 7,
+        FeatureSwatchRole = Qt::UserRole + 8,
       };
 
       Qt::ItemFlags flags(const QModelIndex& index) const override;
@@ -77,7 +78,14 @@ namespace Esri::ArcGISRuntime
       void setupRoles();
 
       QHash<int, QByteArray> m_roles;
-      QList<UtilityNetworkTraceStartingPoint*> m_data;
+
+      struct StartingPointRow
+      {
+        UtilityNetworkTraceStartingPoint* point;
+        QString swatch;
+      };
+
+      QList<StartingPointRow> m_data;
     };
   } // namespace Toolkit
 } // namespace Esri::ArcGISRuntime

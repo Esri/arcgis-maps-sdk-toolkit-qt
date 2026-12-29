@@ -18,6 +18,7 @@ import Esri.ArcGISRuntime.Toolkit.Controller
 import QtQuick
 import QtQml
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 
 /*!
@@ -192,10 +193,28 @@ Pane {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     spacing: 1
+                                    Image {
+                                        Layout.preferredWidth: 32
+                                        Layout.preferredHeight: 32
+                                        Layout.rightMargin: 6
+                                        source: featureSwatch
+                                        visible: status === Image.Ready
+                                        fillMode: Image.PreserveAspectFit
+                                        mipmap: true
+                                        layer.enabled: visible
+                                        layer.effect: MultiEffect {
+                                            brightness: 1.0
+                                            colorization: 1.0
+                                            colorizationColor: sourceLabel.color
+                                        }
+                                        Accessible.ignored: true
+                                    }
+
                                     ColumnLayout {
                                         Layout.fillWidth: true
 
                                         Label {
+                                            id: sourceLabel
                                             Layout.fillWidth: true
                                             wrapMode: Text.Wrap
                                             text: sourceName

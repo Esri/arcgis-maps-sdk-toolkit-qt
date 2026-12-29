@@ -18,10 +18,61 @@
 
 #include "UtilityNetworkTraceStartingPoint.h"
 
+#include <PictureMarkerSymbol.h>
+#include <Symbol.h>
 #include <UtilityElement.h>
+
+#include <QBuffer>
+#include <QFuture>
+#include <QGuiApplication>
+#include <QImage>
+
+#include <algorithm>
 
 namespace Esri::ArcGISRuntime::Toolkit
 {
+  constexpr float swatchSize = 32.0F;
+
+  static QImage prepareSwatch(QImage image, float size)
+  {
+    image = image.convertToFormat(QImage::Format_ARGB32);
+    const auto forEachPixel = [&image](const auto& visit)
+    {
+      for (int row = 0; row < image.height(); ++row)
+      {
+        auto* pixels = reinterpret_cast<QRgb*>(image.scanLine(row));
+        std::for_each_n(pixels, image.width(), visit);
+      }
+    };
+
+    int darkest = 255;
+    int lightest = 0;
+    forEachPixel([&darkest, &lightest](QRgb pixel)
+    {
+      if (qAlpha(pixel) > 0)
+      {
+        darkest = std::min(darkest, qGray(pixel));
+        lightest = std::max(lightest, qGray(pixel));
+      }
+    });
+
+    const int contrast = lightest - darkest;
+    if (contrast > 0)
+    {
+      forEachPixel([lightest, contrast](QRgb& pixel)
+      {
+        const int opacity = qAlpha(pixel) * (lightest - qGray(pixel)) / contrast;
+        pixel = qRgba(0, 0, 0, opacity);
+      });
+    }
+
+    if (size < swatchSize)
+    {
+      const int side = qRound(static_cast<float>(image.width()) * swatchSize / size);
+      return image.copy((image.width() - side) / 2, (image.height() - side) / 2, side, side);
+    }
+    return image;
+  }
 
   /*!
     \internal
@@ -48,10 +99,11 @@ namespace Esri::ArcGISRuntime::Toolkit
   {
     if (index.row() < 0 || index.row() >= rowCount())
     {
-      return QVariant();
+      return {};
     }
 
-    const auto& startingPoint = m_data[static_cast<size_t>(index.row())];
+    const auto& row = m_data.at(index.row());
+    const auto* startingPoint = row.point;
 
     switch (role)
     {
@@ -69,6 +121,8 @@ namespace Esri::ArcGISRuntime::Toolkit
         return startingPoint->multipleTerminalNames();
       case SelectedTerminalIndexRole:
         return startingPoint->selectedTerminalIndex();
+      case FeatureSwatchRole:
+        return row.swatch;
       default:
         qDebug() << "Incorrect UtilityNetworkTraceStartingPointsModel data.";
     }
@@ -83,43 +137,33 @@ namespace Esri::ArcGISRuntime::Toolkit
       return false;
     }
 
-    auto& startingPoint = m_data[static_cast<size_t>(index.row())];
+    auto* startingPoint = m_data.at(index.row()).point;
 
     switch (role)
     {
-      case SourceNameRole:
-        break;
-      case GroupNameRole:
-        break;
-      case HasFractionAlongEdgeRole:
-        break;
       case FractionAlongEdgeRole:
       {
         bool success = false;
-        double fraction = value.toDouble(&success);
+        const double fraction = value.toDouble(&success);
         if (success)
         {
           startingPoint->setFractionAlongEdge(fraction);
         }
         return success;
       }
-      case HasMultipleTerminalsRole:
-        break;
-      case MultipleTerminalNamesRole:
-        break;
       case SelectedTerminalIndexRole:
       {
         bool success = false;
-        int i = value.toInt(&success);
+        const int terminalIndex = value.toInt(&success);
         if (success)
         {
-          startingPoint->setSelectedTerminalNameByIndex(i);
+          startingPoint->setSelectedTerminalNameByIndex(terminalIndex);
         }
         return success;
       }
+      default:
+        return false;
     }
-
-    return false;
   }
 
   void UtilityNetworkTraceStartingPointsModel::addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint)
@@ -127,17 +171,47 @@ namespace Esri::ArcGISRuntime::Toolkit
     const int count = static_cast<int>(m_data.size());
     beginInsertRows(QModelIndex(), count, count);
 
-    m_data.push_back(startingPoint);
+    m_data.push_back({startingPoint, {}});
+    const QPersistentModelIndex pointIndex(index(count));
 
     endInsertRows();
+
+    auto* symbol = startingPoint->featureSymbol();
+    if (!symbol)
+    {
+      return;
+    }
+
+    const float renderScale = 2.0F * static_cast<float>(qGuiApp->devicePixelRatio());
+    const auto* marker = dynamic_cast<const PictureMarkerSymbol*>(symbol);
+    const float markerSize = marker ? std::max(marker->width(), marker->height()) : 0.0F;
+    const float size = markerSize > 0.0F ? std::clamp(markerSize, 1.0F, swatchSize) : swatchSize;
+    symbol->createSwatchAsync(size, size, renderScale)
+      .then(this, [this, pointIndex, size](QImage image)
+    {
+      if (!pointIndex.isValid() || image.isNull())
+      {
+        return;
+      }
+
+      image = prepareSwatch(image, size);
+      QBuffer buffer;
+      if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG"))
+      {
+        return;
+      }
+
+      m_data[pointIndex.row()].swatch = QStringLiteral("data:image/png;base64,") + QString::fromLatin1(buffer.data().toBase64());
+      emit dataChanged(pointIndex, pointIndex, {FeatureSwatchRole});
+    });
   }
 
   QList<Esri::ArcGISRuntime::UtilityElement*> UtilityNetworkTraceStartingPointsModel::utilityElements() const
   {
     QList<UtilityElement*> utilityElementsForStartingPoints;
-    for (const auto& sp : m_data)
+    for (const auto& row : m_data)
     {
-      utilityElementsForStartingPoints.append(sp->utilityElement());
+      utilityElementsForStartingPoints.append(row.point->utilityElement());
     }
 
     return utilityElementsForStartingPoints;
@@ -152,15 +226,11 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   bool UtilityNetworkTraceStartingPointsModel::doesItemAlreadyExist(UtilityElement* utilityElement) const
   {
-    auto utilityElementId = utilityElement->objectId();
-    for (const auto& startingPoint : m_data)
+    const auto utilityElementId = utilityElement->objectId();
+    return std::any_of(m_data.cbegin(), m_data.cend(), [utilityElementId](const StartingPointRow& row)
     {
-      if (startingPoint->utilityElement()->objectId() == utilityElementId)
-      {
-        return true;
-      }
-    }
-    return false;
+      return row.point->utilityElement()->objectId() == utilityElementId;
+    });
   }
 
   void UtilityNetworkTraceStartingPointsModel::removeAt(int index)
@@ -172,12 +242,12 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   Esri::ArcGISRuntime::Point UtilityNetworkTraceStartingPointsModel::pointAt(int index)
   {
-    return m_data.at(index)->extent().center();
+    return m_data.at(index).point->extent().center();
   }
 
   int UtilityNetworkTraceStartingPointsModel::size() const
   {
-    return m_data.size();
+    return rowCount();
   }
 
   QHash<int, QByteArray> UtilityNetworkTraceStartingPointsModel::roleNames() const
@@ -194,5 +264,6 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_roles[HasMultipleTerminalsRole] = "hasMultipleTerminals";
     m_roles[MultipleTerminalNamesRole] = "multipleTerminalNames";
     m_roles[SelectedTerminalIndexRole] = "selectedTerminalIndex";
+    m_roles[FeatureSwatchRole] = "featureSwatch";
   }
 } // namespace Esri::ArcGISRuntime::Toolkit
