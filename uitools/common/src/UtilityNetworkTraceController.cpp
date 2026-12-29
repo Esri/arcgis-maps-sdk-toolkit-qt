@@ -84,6 +84,7 @@
 #include <QUuid>
 
 // std headers
+#include <algorithm>
 #include <cmath>
 
 using namespace Esri::ArcGISRuntime::Authentication;
@@ -221,6 +222,7 @@ namespace Esri::ArcGISRuntime::Toolkit
       }
     }
 
+    setIsAddingStartingPointEnabled(false);
     m_geoView = geoView;
 
     // Important that this emit happens before the below connections,
@@ -279,33 +281,59 @@ namespace Esri::ArcGISRuntime::Toolkit
           return;
         }
 
-        setIsAddingStartingPointEnabled(false);
+        const auto request = ++m_selectionRequest;
+        setStartingPointWarning({});
         setIsAddingStartingPointInProgress(true);
 
         const double tolerance = 10.0;
         const bool returnPopups = false;
-        m_mapPoint = mapView->screenToLocation(mouseEvent.pos().x(), mouseEvent.pos().y());
+        const auto mapPoint = mapView->screenToLocation(mouseEvent.pos().x(), mouseEvent.pos().y());
 
         mapView->identifyLayersAsync(mouseEvent.position(), tolerance, returnPopups)
-          .then(this, [this](const QList<IdentifyLayerResult*>& results)
+          .then(this,
+                [this, request, mapPoint](const QList<IdentifyLayerResult*>& results)
         {
-          // handle the identify results
+          auto result = SelectionResult::Empty;
           for (const auto& layer : results)
           {
+            if (request != m_selectionRequest)
+            {
+              break;
+            }
+            if (!layer->error().isEmpty())
+            {
+              result = std::max(result, SelectionResult::Failed);
+            }
             for (const auto& geoElement : layer->geoElements())
             {
-              auto* ft = dynamic_cast<ArcGISFeature*>(geoElement);
-
-              if (ft)
+              if (auto* feature = dynamic_cast<ArcGISFeature*>(geoElement))
               {
-                addStartingPoint(ft, m_mapPoint);
+                result = std::max(result, addStartingPoint(feature, mapPoint));
               }
             }
           }
 
           qDeleteAll(results);
 
-          setIsAddingStartingPointInProgress(false);
+          if (request == m_selectionRequest)
+          {
+            finishStartingPointSelection(result);
+          }
+        })
+          .onFailed(this,
+                    [this, request]()
+        {
+          if (request == m_selectionRequest)
+          {
+            finishStartingPointSelection(SelectionResult::Failed);
+          }
+        })
+          .onCanceled(this, [this, request]()
+        {
+          if (request == m_selectionRequest)
+          {
+            setIsAddingStartingPointEnabled(false);
+          }
         });
       });
 
@@ -340,6 +368,7 @@ namespace Esri::ArcGISRuntime::Toolkit
       disconnect(m_selectedUtilityNetwork, nullptr, this, nullptr);
     }
 
+    setIsAddingStartingPointEnabled(false);
     m_selectedUtilityNetwork = selectedUtilityNetwork;
 
     emit selectedUtilityNetworkChanged(m_selectedUtilityNetwork);
@@ -416,6 +445,12 @@ namespace Esri::ArcGISRuntime::Toolkit
     }
 
     m_isAddingStartingPointEnabled = isAddingStartingPointEnabled;
+    if (!isAddingStartingPointEnabled)
+    {
+      ++m_selectionRequest;
+      setStartingPointWarning({});
+      setIsAddingStartingPointInProgress(false);
+    }
     emit isAddingStartingPointEnabledChanged();
   }
 
@@ -553,8 +588,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_startingPointsGraphicsOverlay->graphics()->clear();
     m_resultsGraphicsOverlay->graphics()->clear();
     m_isTraceInProgress = false;
-    m_isAddingStartingPointEnabled = false;
-    m_isAddingStartingPointInProgress = false;
+    setIsAddingStartingPointEnabled(false);
     m_isInsufficientStartingPoints = true;
     m_isAboveMinimumStartingPoint = false;
     m_isResetResultsEnabled = false;
@@ -571,26 +605,53 @@ namespace Esri::ArcGISRuntime::Toolkit
     setupUtilityNetworks();
   }
 
-  void UtilityNetworkTraceController::addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint)
+  void UtilityNetworkTraceController::setStartingPointWarning(const QString& warning)
   {
-    if (!identifiedFeature)
+    if (m_startingPointWarning != warning)
     {
-      return;
+      m_startingPointWarning = warning;
+      emit startingPointWarningChanged();
+    }
+  }
+
+  void UtilityNetworkTraceController::finishStartingPointSelection(SelectionResult result)
+  {
+    switch (result)
+    {
+      case SelectionResult::Empty:
+        setStartingPointWarning(tr("No starting point found. Select another location."));
+        break;
+      case SelectionResult::Failed:
+        setStartingPointWarning(tr("Could not identify starting points. Try again."));
+        break;
+      case SelectionResult::Invalid:
+        setStartingPointWarning(tr("This feature does not belong to the selected utility network."));
+        break;
+      case SelectionResult::Duplicate:
+        setStartingPointWarning(tr("This starting point has already been added."));
+        break;
+      case SelectionResult::Added:
+        setIsAddingStartingPointEnabled(false);
+        return;
+    }
+    setIsAddingStartingPointInProgress(false);
+  }
+
+  UtilityNetworkTraceController::SelectionResult UtilityNetworkTraceController::addStartingPoint(ArcGISFeature* identifiedFeature,
+                                                                                                 const Point& mapPoint)
+  {
+    if (!m_selectedUtilityNetwork)
+    {
+      return SelectionResult::Failed;
     }
 
     auto geometry = identifiedFeature->geometry();
-
-    if (!m_selectedUtilityNetwork)
-    {
-      return;
-    }
-
     auto* utilityElement = m_selectedUtilityNetwork->createElementWithArcGISFeature(identifiedFeature);
 
     if (!utilityElement)
     {
       // This input feature does not belong to this utility network.
-      return;
+      return SelectionResult::Invalid;
     }
 
     const auto startingPointAlreadyExists = m_startingPoints->doesItemAlreadyExist(utilityElement);
@@ -646,7 +707,9 @@ namespace Esri::ArcGISRuntime::Toolkit
       auto* startingPoint = new UtilityNetworkTraceStartingPoint(utilityElement, graphic, symbol, extent, m_startingPointParent);
       m_startingPoints->addStartingPoint(startingPoint, identifiedFeature);
       emit startingPointsChanged();
+      return SelectionResult::Added;
     }
+    return SelectionResult::Duplicate;
   }
 
   void UtilityNetworkTraceController::removeStartingPoint(int index)

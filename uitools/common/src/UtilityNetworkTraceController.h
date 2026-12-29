@@ -69,6 +69,7 @@ namespace Esri::ArcGISRuntime
                    isAddingStartingPointEnabledChanged)
       Q_PROPERTY(bool isAddingStartingPointInProgress READ isAddingStartingPointInProgress WRITE setIsAddingStartingPointInProgress NOTIFY
                    isAddingStartingPointInProgressChanged)
+      Q_PROPERTY(QString startingPointWarning MEMBER m_startingPointWarning NOTIFY startingPointWarningChanged)
       Q_PROPERTY(Symbol* startingPointSymbol READ startingPointSymbol WRITE setStartingPointSymbol NOTIFY startingPointSymbolChanged)
       Q_PROPERTY(QAbstractItemModel* startingPoints READ startingPoints CONSTANT)
       Q_PROPERTY(QAbstractItemModel* functionResults READ functionResults CONSTANT)
@@ -148,6 +149,7 @@ namespace Esri::ArcGISRuntime
       void isTraceInProgressChanged();
       void isAddingStartingPointEnabledChanged();
       void isAddingStartingPointInProgressChanged();
+      void startingPointWarningChanged();
       void startingPointSymbolChanged();
       void isInsufficientStartingPointsChanged();
       void isAboveMinimumStartingPointChanged();
@@ -162,7 +164,17 @@ namespace Esri::ArcGISRuntime
       void handleArcGISAuthenticationChallenge(Authentication::ArcGISAuthenticationChallenge* challenge) override;
 
     private:
-      void addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint);
+      enum class SelectionResult
+      {
+        Empty,
+        Failed,
+        Invalid,
+        Duplicate,
+        Added
+      };
+      SelectionResult addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint);
+      void finishStartingPointSelection(SelectionResult result);
+      void setStartingPointWarning(const QString& warning);
       void setupUtilityNetworks();
       void applyStartingPointWarnings();
 
@@ -180,7 +192,8 @@ namespace Esri::ArcGISRuntime
       bool m_isAddingStartingPointEnabled = false; // if so, user can select points on the map to become starting points
       bool m_isAddingStartingPointInProgress = false; // if so, it's processing selected points on the map to be starting points
       Symbol* m_startingPointSymbol;
-      Point m_mapPoint;
+      quint64 m_selectionRequest = 0;
+      QString m_startingPointWarning;
       bool m_isInsufficientStartingPoints = true; // during initialization, it cannot be sufficient
       bool m_isAboveMinimumStartingPoint = false; // during initialization, it cannot be more than minimum
       bool m_isResetResultsEnabled = false;

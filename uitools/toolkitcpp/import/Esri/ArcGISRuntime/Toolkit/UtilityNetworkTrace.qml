@@ -98,6 +98,7 @@ Pane {
             id: bar
 
             Layout.fillWidth: true
+            enabled: !controller.isTraceInProgress && !controller.isAddingStartingPointEnabled
 
             TabButton {
                 text: qsTr("New Trace")
@@ -251,17 +252,31 @@ Pane {
                             }
                         }
 
-                        Label {
-                            visible: controller.isAddingStartingPointEnabled
-                            text: qsTr("Select a starting point on the map.")
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                        }
-
                         BusyIndicator {
                             Layout.alignment: Qt.AlignHCenter
+                            Layout.minimumWidth: implicitWidth
+                            Layout.minimumHeight: implicitHeight
                             running: controller.isAddingStartingPointInProgress
                             visible: running
+                            Accessible.name: qsTr("Identifying starting points\u2026")
+                        }
+
+                        RowLayout {
+                            visible: controller.isAddingStartingPointEnabled && !controller.isAddingStartingPointInProgress
+                            Layout.fillWidth: true
+
+                            Label {
+                                visible: controller.startingPointWarning.length > 0
+                                text: "\u26a0\ufe0e"
+                                font.pixelSize: 24
+                                Accessible.ignored: true
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                  text: controller.startingPointWarning || qsTr("Select a starting point on the map.")
+                            }
                         }
 
                         Repeater {
@@ -275,6 +290,7 @@ Pane {
                             }
                             delegate: StartingPointPane {
                                 id: pointPane
+                                enabled: !controller.isAddingStartingPointEnabled
                                 detailsPopup: assetPopup
                                 readonly property bool inspecting: gridLayoutTrace.inspectedIndex === index
                                 bottomPadding: inspecting ? 0 : padding
@@ -525,7 +541,7 @@ Pane {
                     bar.currentIndex = 1
                     controller.runTrace("n/a")
                 }
-                enabled: !controller.isInsufficientStartingPoints && !controller.isTraceInProgress
+                enabled: !controller.isInsufficientStartingPoints && !controller.isTraceInProgress && !controller.isAddingStartingPointEnabled
             }
         }
     }
