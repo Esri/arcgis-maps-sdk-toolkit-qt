@@ -177,6 +177,8 @@ Page {
 
     implicitHeight: 300 + padding
 
+    property bool __assetDetails: false
+
     spacing: 5
     leftPadding: popupView.spacing
     rightPadding: popupView.spacing
@@ -185,6 +187,7 @@ Page {
 
     // Title Header
     header: Label {
+        visible: !popupView.__assetDetails || popupView.title.trim().length > 0
         textFormat: Text.StyledText
         text: `<h2>${popupView.title}</h2>`
         horizontalAlignment: Text.AlignHCenter
@@ -204,6 +207,12 @@ Page {
         id: popupUsingPopupElements
         ListView {
             id: elementsView
+            readonly property real elementWidth: width - (detailsBar.visible ? detailsBar.width : 0)
+
+            ScrollBar.vertical: ScrollBar {
+                id: detailsBar
+                policy: popupView.__assetDetails && elementsView.contentHeight > elementsView.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+            }
 
             anchors.fill: parent
             model: controller.popupElementControllers
@@ -241,13 +250,13 @@ Page {
                     id: textPopupElementView
                     Column {
                         MenuSeparator {
-                            width: elementsView.width
+                            width: elementsView.elementWidth
                             leftPadding: 10
                             rightPadding: 10
                         }
                         TextPopupElementView {
                             controller: listModelData
-                            width: elementsView.width
+                            width: elementsView.elementWidth
                             height: children.height
                         }
                     }
@@ -257,7 +266,7 @@ Page {
                     id: mediaPopupElementView
                     MediaPopupElementView {
                         controller: listModelData
-                        width: elementsView.width
+                        width: elementsView.elementWidth
                     }
                 }
 
@@ -265,7 +274,7 @@ Page {
                     id: attachmentsPopupElementView
                     AttachmentsPopupElementView {
                         controller: listModelData
-                        width: elementsView.width
+                        width: elementsView.elementWidth
                     }
                 }
 
@@ -273,14 +282,16 @@ Page {
                     id: fieldsPopupElementView
                     Column {
                         MenuSeparator {
-                            width: elementsView.width
+                            visible: !popupView.__assetDetails
+                            width: elementsView.elementWidth
                             leftPadding: 10
                             rightPadding: 10
                         }
 
                         FieldsPopupElementView {
                             controller: listModelData
-                            width: elementsView.width
+                            assetDetails: popupView.__assetDetails
+                            width: elementsView.elementWidth
                         }
                     }
                 }

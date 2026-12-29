@@ -28,16 +28,23 @@ ListView {
     This class is an internal implementation detail and is subject to change.
     */
     property var controller: null
+    property bool assetDetails: false
 
     height: contentHeight
     interactive: false
-    model: controller ? controller.labelsAndValues : null
+    model: {
+        if (!controller)
+            return null;
+        const fields = controller.labelsAndValues;
+        return assetDetails ? fields.filter(field => String(field.formattedValue ?? "").trim().length > 0) : fields;
+    }
     clip: true
     focus: true
-    spacing: 10
+    spacing: assetDetails ? 0 : 10
 
     header: Label {
         text: controller ? controller.title : null
+        height: fieldsPopupElementView.assetDetails && !text.trim() ? 0 : implicitHeight
         wrapMode: Text.WordWrap
         width: parent.width
         font.pixelSize: 20
@@ -45,49 +52,57 @@ ListView {
         leftPadding: 10
     }
 
-    delegate: Column {
+    delegate: Rectangle {
         width: parent.width
+        height: fieldContent.implicitHeight + 2 * fieldContent.y
+        color: fieldsPopupElementView.assetDetails && index % 2 === 1 ? Qt.rgba(palette.text.r, palette.text.g, palette.text.b, 0.06) : "transparent"
 
-        MenuSeparator {
+        Column {
+            id: fieldContent
             width: parent.width
-            leftPadding: 20
-            rightPadding: 10
-        }
-        Label {
-            text: model.modelData["label"]
-            wrapMode: Text.WordWrap
-            width: parent.width
-            font.weight: Font.Bold
-            rightPadding: 10
-            leftPadding: 20
-        }
-        Label {
-            text: model.modelData["formattedValue"]
-            wrapMode: Text.WordWrap
-            width: parent.width
-            rightPadding: 10
-            leftPadding: 20
-            Component.onCompleted: {
-                // Checks to see if the formatted value is a hyperlink.
-                // If it is, it will modify the text to be a clickable link
-                // displayed as `View`.
-                if (text.toLowerCase().startsWith("http")) {
-                    let link = text;
-                    text = popupView.changeHyperlinkColor(`<a href="${link}">View</a>`);
-                    textFormat = Text.RichText;
-                }
+            y: fieldsPopupElementView.assetDetails ? 6 : 0
+            MenuSeparator {
+                visible: !fieldsPopupElementView.assetDetails
+                width: parent.width
+                leftPadding: 20
+                rightPadding: 10
             }
-            onLinkActivated: (link) => {
-                // emit signal to bubble up link to PopupViewController
-                controller.clickedUrl(link);
-                if (link !== "" && link !== undefined && popupView.openUrlsWithSystemDefaultApplication) {
-                    Qt.openUrlExternally(link);
-                }
+            Label {
+                text: model.modelData["label"]
+                wrapMode: Text.WordWrap
+                width: parent.width
+                font.weight: Font.Bold
+                rightPadding: 10
+                leftPadding: 20
             }
+            Label {
+                text: model.modelData["formattedValue"]
+                wrapMode: Text.WordWrap
+                width: parent.width
+                rightPadding: 10
+                leftPadding: 20
+                Component.onCompleted: {
+                    // Checks to see if the formatted value is a hyperlink.
+                    // If it is, it will modify the text to be a clickable link
+                    // displayed as `View`.
+                    if (text.toLowerCase().startsWith("http")) {
+                        let link = text;
+                        text = popupView.changeHyperlinkColor(`<a href="${link}">View</a>`);
+                        textFormat = Text.RichText;
+                    }
+                }
+                onLinkActivated: link => {
+                    // emit signal to bubble up link to PopupViewController
+                    controller.clickedUrl(link);
+                    if (link !== "" && link !== undefined && popupView.openUrlsWithSystemDefaultApplication) {
+                        Qt.openUrlExternally(link);
+                    }
+                }
 
-            HoverHandler {
-                enabled: parent.hoveredLink
-                cursorShape: Qt.PointingHandCursor
+                HoverHandler {
+                    enabled: parent.hoveredLink
+                    cursorShape: Qt.PointingHandCursor
+                }
             }
         }
     }
