@@ -410,14 +410,27 @@ Pane {
                 spacing: 5
                 width: root.width
 
-                BusyIndicator {
-                    Layout.alignment: Qt.AlignHCenter
-                    running: controller.isTraceInProgress
-                    visible: running
+                ProgressBar {
+                    Layout.fillWidth: true
+                    visible: controller.isTraceInProgress
+                    indeterminate: visible
+                    Accessible.name: traceStatus.text
+                }
+
+                Label {
+                    id: traceStatus
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    visible: controller.isTraceInProgress
+                    text: qsTr("Running trace\u2026")
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    wrapMode: Text.Wrap
                 }
 
                 ListView {
                     id: functionResultsList
+                    visible: !controller.isTraceInProgress
                     anchors.margins: 4
                     width: parent.width
                     Layout.preferredHeight: 250
@@ -456,7 +469,7 @@ Pane {
                         controller.resetTraceResults()
                     }
                     enabled: controller.isResetResultsEnabled
-                    visible: true
+                    visible: !controller.isTraceInProgress
                 }
             }
         }
