@@ -176,7 +176,7 @@ Pane {
                                 visible: gridLayoutTrace.inspectedIndex >= 0 && startPointList.count > 1
                                 PointActionButton {
                                     icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/chevron-left.svg"
-                                    Accessible.name: qsTr("Previous starting point")
+                                    Accessible.name: qsTr("Previous asset")
                                     onClicked: gridLayoutTrace.inspectedIndex = (gridLayoutTrace.inspectedIndex + startPointList.count - 1) % startPointList.count
                                 }
                                 Label {
@@ -185,8 +185,8 @@ Pane {
                                 }
                                 PointActionButton {
                                     icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/chevron-left.svg"
-                                    rotation: 180
-                                    Accessible.name: qsTr("Next starting point")
+                                    contentItem.rotation: 180
+                                    Accessible.name: qsTr("Next asset")
                                     onClicked: gridLayoutTrace.inspectedIndex = (gridLayoutTrace.inspectedIndex + 1) % startPointList.count
                                 }
                             }
