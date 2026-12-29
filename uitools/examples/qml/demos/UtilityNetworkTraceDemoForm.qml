@@ -29,7 +29,6 @@ DemoPage {
                 anchors {
                     left: parent.left
                     top: parent.top
-                    margins: 10
                 }
             }
             UtilityNetworkTraceDemo {

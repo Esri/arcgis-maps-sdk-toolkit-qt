@@ -41,11 +41,10 @@ import QtQuick.Layouts
 
 Pane {
     id: utilityNetworkTrace
-    height: 600
-    width: implicitWidth * 1.20
-
-    implicitHeight: 250
-    implicitWidth: 300
+    implicitHeight: 600
+    implicitWidth: 360
+    height: parent ? parent.height : implicitHeight
+    width: parent ? Math.min(parent.width, implicitWidth) : implicitWidth
 
     /*!
       \internal
@@ -67,6 +66,12 @@ Pane {
     wheelEnabled: true
     hoverEnabled: true
 
+    component TraceIconButton: Button {
+        icon.color: this.textColor ?? palette.buttonText
+        icon.width: 16
+        icon.height: 16
+    }
+
     contentItem: ColumnLayout {
 
         id: root
@@ -87,192 +92,176 @@ Pane {
         }
 
         StackLayout {
-
+            Layout.fillHeight: true
+            Layout.minimumHeight: 0
             currentIndex: bar.currentIndex
             clip: true
 
-            ColumnLayout {
-                id: gridLayoutTrace
-                spacing: 5
-                width: root.width
-
-                Label {
-                    text: "Trace Configuration"
-                }
-
-                ComboBox {
-                    Layout.margins: 5
-                    id: traceConfigurationBox
-                    model: controller.traceConfigurationNames
-                    Layout.fillWidth: true
-                    onCurrentIndexChanged: {
-                        controller.setSelectedTraceConfigurationNameByIndex(currentIndex);
-                    }
-                }
-
-                Label {
-                    text: "Starting Points"
-                }
-
-                BusyIndicator {
-                    Layout.alignment: Qt.AlignHCenter
-                    running: controller.isAddingStartingPointInProgress
-                    visible: running
-                }
-
-                ListView {
-                    id: startPointList
-                    anchors.margins: 4
-                    width: parent.width
-                    Layout.preferredHeight: 250
-                    clip: true
-                    ScrollBar.vertical: ScrollBar {}
-                    model: controller.startingPoints
-                    delegate: Pane {
-
-                        ColumnLayout {
-                            width: startPointList.width - (startPointList.anchors.margins * 4)
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 1
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                        text: sourceName
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                    Label {
-                                        Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                        text: groupName
-                                        horizontalAlignment: Text.AlignLeft
-                                    }
-                                }
-                                Button {
-                                    Layout.preferredWidth: 48
-                                    icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/zoom-to-object.svg"
-                                    icon.width: 16
-                                    icon.height: 16
-                                    onClicked: controller.zoomToStartingPoint(index)
-                                }
-                                Button {
-                                    Layout.preferredWidth: 48
-                                    icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/trash.svg"
-                                    icon.width: 16
-                                    icon.height: 16
-                                    onClicked: controller.removeStartingPoint(index)
-                                }
-                            }
-                            RowLayout {
-                                spacing: 4
-                                Layout.fillWidth: true
-
-                                ComboBox {
-                                    id: multipleTerminalsCombo
-                                    Layout.fillWidth: true
-                                    padding: 0
-                                    visible: hasMultipleTerminals
-                                    model: multipleTerminalNames
-                                    onCurrentIndexChanged: {
-                                        if (selectedTerminalIndex !== currentIndex)
-                                            selectedTerminalIndex = currentIndex;
-                                    }
-                                }
-
-                                Slider {
-                                    id: slider
-                                    Layout.fillWidth: true
-                                    padding: 0
-                                    stepSize: 0.01
-                                    snapMode: Slider.SnapAlways
-                                    from: 0.0
-                                    to: 1.0
-                                    visible: hasFractionAlongEdge
-                                    value: fractionAlongEdge
-                                    onValueChanged: {
-                                        if (fractionAlongEdge !== value) {
-                                            fractionAlongEdge = value
-                                        }
-                                    }
-                                }
-                                Label {
-                                    text: slider.value.toFixed(2)
-                                    visible: hasFractionAlongEdge
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Label {
-                    visible: controller.isAddingStartingPointEnabled
-                    text: "Click on the map to identify starting points."
-                    horizontalAlignment: Text.AlignLeft
-                }
-
-                RowLayout {
-                    Layout.margins: 0
-                    visible: true
-
-                    Button {
-                        id: selectStartingPointButton
-                        text: controller.isAddingStartingPointEnabled ? "Cancel" : "Add Starting Point"
-                        Layout.alignment: Qt.AlignRight
-                        Layout.maximumWidth: Layout.maximumHeight
-                        padding: 0
-                        onClicked: controller.isAddingStartingPointEnabled = !controller.isAddingStartingPointEnabled
-                    }
-
-                    Button {
-                        id: removeAllButton
-                        text: "Remove All"
-                        Layout.alignment: Qt.AlignLeft
-                        Layout.maximumWidth: Layout.maximumHeight
-                        padding: 0
-                        onClicked: controller.removeAllStartingPoints()
-                        visible: startPointList.count > 0
-                    }
-                }
+            ScrollView {
+                id: traceScroll
+                contentWidth: availableWidth
+                contentHeight: gridLayoutTrace.height
+                clip: true
 
                 ColumnLayout {
-                    id: gridLayoutResults
-                    width: root.width
-                    spacing: 0
+                    id: gridLayoutTrace
+                    spacing: 5
+                    width: traceScroll.availableWidth
 
                     Label {
-                        visible: controller.isInsufficientStartingPoints
-                        text: "The selected trace configuration requires additional starting points."
-                        horizontalAlignment: Text.AlignLeft
-                        width: gridLayoutTrace.width
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
+                        text: qsTr("Trace Configuration")
                     }
 
-                    Label {
-                        visible: controller.isAboveMinimumStartingPoint
-                        text: "There are more starting points than required for the selected trace configuration."
-                        horizontalAlignment: Text.AlignLeft
-                        width: gridLayoutTrace.width
-                        wrapMode: Text.WordWrap
+                    ComboBox {
+                        Layout.margins: 5
+                        id: traceConfigurationBox
+                        model: controller.traceConfigurationNames
                         Layout.fillWidth: true
-                    }
-
-                    Button {
-                        id: runTrace
-                        text: "Run trace"
-                        Layout.alignment: Qt.AlignCenter
-                        Layout.maximumWidth: Layout.maximumHeight
-                        padding: 0
-                        implicitWidth: root.width
-                        onClicked: {
-                            bar.currentIndex = 1
-                            controller.runTrace("n/a")
+                        onCurrentIndexChanged: {
+                            controller.setSelectedTraceConfigurationNameByIndex(currentIndex);
                         }
-                        enabled: !controller.isInsufficientStartingPoints
                     }
+
+                    Label {
+                        text: qsTr("Starting Points")
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        uniformCellWidths: true
+                        columnSpacing: 6
+                        columns: removeAllButton.visible && width >= 2 * Math.ceil(Math.max(removeAllButton.implicitWidth, selectStartingPointButton.implicitWidth)) + columnSpacing ? 2 : 1
+
+                        TraceIconButton {
+                            id: removeAllButton
+                            icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/trash.svg"
+                            text: qsTr("Remove All")
+                            flat: true
+                            Layout.fillWidth: true
+                            onClicked: controller.removeAllStartingPoints()
+                            visible: startPointList.count > 0 && !controller.isAddingStartingPointEnabled
+
+                            Binding {
+                                target: removeAllButton
+                                property: "textColor"
+                                value: removeAllButton.color ?? removeAllButton.palette.buttonText
+                                when: "textColor" in removeAllButton
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                color: "transparent"
+                                border.color: removeAllButton.icon.color
+                            }
+                        }
+
+                        TraceIconButton {
+                            id: selectStartingPointButton
+                            highlighted: true
+                            icon.color: this.textColor ?? palette.highlightedText
+                            icon.source: controller.isAddingStartingPointEnabled ? "" : "qrc:/Esri/ArcGISRuntime/Toolkit/plus-circle.svg"
+                            text: controller.isAddingStartingPointEnabled ? qsTr("Cancel") : qsTr("Add Starting Point")
+                            Layout.fillWidth: true
+                            onClicked: controller.isAddingStartingPointEnabled = !controller.isAddingStartingPointEnabled
+                        }
+                    }
+
+                    Label {
+                        visible: controller.isAddingStartingPointEnabled
+                        text: qsTr("Select a starting point on the map.")
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                    }
+
+                    BusyIndicator {
+                        Layout.alignment: Qt.AlignHCenter
+                        running: controller.isAddingStartingPointInProgress
+                        visible: running
+                    }
+
+                    Repeater {
+                        id: startPointList
+                        model: controller.startingPoints
+                        delegate: Pane {
+                            id: pointPane
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+
+                            ColumnLayout {
+                                width: pointPane.availableWidth
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+
+                                        Label {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            text: sourceName
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            wrapMode: Text.Wrap
+                                            text: groupName
+                                            horizontalAlignment: Text.AlignLeft
+                                        }
+                                    }
+                                    TraceIconButton {
+                                        Layout.preferredWidth: 48
+                                        icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/zoom-to-object.svg"
+                                        Accessible.name: qsTr("Zoom to starting point")
+                                        onClicked: controller.zoomToStartingPoint(index)
+                                    }
+                                    TraceIconButton {
+                                        Layout.preferredWidth: 48
+                                        icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/trash.svg"
+                                        Accessible.name: qsTr("Remove starting point")
+                                        onClicked: controller.removeStartingPoint(index)
+                                    }
+                                }
+                                RowLayout {
+                                    spacing: 4
+                                    Layout.fillWidth: true
+
+                                    ComboBox {
+                                        id: multipleTerminalsCombo
+                                        Layout.fillWidth: true
+                                        padding: 0
+                                        visible: hasMultipleTerminals
+                                        model: multipleTerminalNames
+                                        onCurrentIndexChanged: {
+                                            if (selectedTerminalIndex !== currentIndex)
+                                                selectedTerminalIndex = currentIndex;
+                                        }
+                                    }
+
+                                    Slider {
+                                        id: slider
+                                        Layout.fillWidth: true
+                                        padding: 0
+                                        stepSize: 0.01
+                                        snapMode: Slider.SnapAlways
+                                        from: 0.0
+                                        to: 1.0
+                                        visible: hasFractionAlongEdge
+                                        value: fractionAlongEdge
+                                        onValueChanged: {
+                                            if (fractionAlongEdge !== value) {
+                                                fractionAlongEdge = value
+                                            }
+                                        }
+                                    }
+                                    Label {
+                                        text: slider.value.toFixed(2)
+                                        visible: hasFractionAlongEdge
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                 }
             }
 
@@ -329,6 +318,61 @@ Pane {
                     enabled: controller.isResetResultsEnabled
                     visible: true
                 }
+            }
+        }
+
+        ColumnLayout {
+            visible: bar.currentIndex === 0
+            Layout.fillWidth: true
+
+            Frame {
+                id: startingPointWarning
+                readonly property color warningAccent: "gold"
+                visible: controller.isInsufficientStartingPoints || controller.isAboveMinimumStartingPoint
+                Layout.fillWidth: true
+                implicitHeight: warningRow.implicitHeight + 18
+                padding: 0
+
+                Rectangle {
+                    width: parent.width
+                    height: 2
+                    color: startingPointWarning.warningAccent
+                }
+
+                RowLayout {
+                    id: warningRow
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    anchors.topMargin: 10
+                    spacing: 8
+
+                    Label {
+                        text: "\u26a0\ufe0e"
+                        font.pixelSize: 32
+                        color: startingPointWarning.warningAccent
+                        Accessible.ignored: true
+                    }
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: controller.isInsufficientStartingPoints
+                              ? qsTr("The selected trace configuration requires additional starting points.")
+                              : qsTr("There are more starting points than required for the selected trace configuration.")
+                        font.weight: Font.DemiBold
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
+            Button {
+                id: runTrace
+                text: qsTr("Run trace")
+                Layout.fillWidth: true
+                onClicked: {
+                    bar.currentIndex = 1
+                    controller.runTrace("n/a")
+                }
+                enabled: !controller.isInsufficientStartingPoints && !controller.isTraceInProgress
             }
         }
     }
