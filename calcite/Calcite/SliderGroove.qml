@@ -41,6 +41,6 @@ Rectangle {
         y: groove.control.horizontal ? 0 : groove.visualProgress * parent.height
         width: groove.control.horizontal ? groove.progress * parent.width - groove.offset * parent.width : 2
         height: groove.control.horizontal ? 2 : groove.progress * parent.height - groove.offset * parent.height
-        color: Calcite.brand
+        color: groove.control.enabled ? Calcite.brand : Calcite.text3
     }
 }
