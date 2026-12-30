@@ -1,4 +1,9 @@
-Source: [Calcite UI Icons, exclamation-mark-triangle-32.svg](https://github.com/Esri/calcite-design-system/blob/775dc23b89138faeb03e67b11140b7e07b49b394/packages/ui-icons/icons/exclamation-mark-triangle-32.svg)
+# Calcite UI Icons
+
+For additional information, refer to [Calcite's licensing](https://developers.arcgis.com/calcite-design-system/resources/licensing).
+
+<details>
+<summary>Esri copyright notice for Calcite icons</summary>
 
 COPYRIGHT © 2025 Esri
 
@@ -8,6 +13,8 @@ This material is licensed for use under the Esri Master License Agreement (MLA),
 
 See use restrictions at <http://www.esri.com/legal/pdfs/mla_e204_e300/english>
 
-For additional information, refer to [Calcite's licensing](https://developers.arcgis.com/calcite-design-system/resources/licensing) and contact: Environmental Systems Research Institute, Inc. Attn: Contracts and Legal Services Department 380 New York Street Redlands, California, USA 92373 USA
+Contact: Environmental Systems Research Institute, Inc. Attn: Contracts and Legal Services Department 380 New York Street Redlands, California, USA 92373 USA
 
 email: <contracts@esri.com>
+
+</details>
