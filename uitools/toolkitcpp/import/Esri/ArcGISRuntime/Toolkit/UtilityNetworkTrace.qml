@@ -513,7 +513,7 @@ Pane {
                         readonly property bool functionsExpanded: functionHeading.checked
                         width: functionResultsList.rowWidth
                         spacing: 8
-                        onHeightChanged: if (visible && !functionResultsList.moving && elementHeading.checked && geometryHeading.checked) Qt.callLater(functionResultsList.positionViewAtBeginning)
+                        onHeightChanged: if (visible && !functionResultsList.moving && elementHeading.checked) Qt.callLater(functionResultsList.positionViewAtBeginning)
 
                         Label {
                             Layout.fillWidth: true
@@ -594,45 +594,6 @@ Pane {
                                     Label {
                                         Layout.alignment: Qt.AlignTop | Qt.AlignRight
                                         text: Number(groupRow.modelData.count).toLocaleString(Qt.locale(), "f", 0)
-                                    }
-                                }
-                            }
-                        }
-
-                        ResultHeading {
-                            id: geometryHeading
-                            visible: controller.hasTraceGeometry
-                            text: qsTr("Geometry results")
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            visible: geometryHeading.visible && geometryHeading.checked
-                            spacing: 8
-
-                            Repeater {
-                                model: controller.traceGeometries
-
-                                delegate: RowLayout {
-                                    id: geometryRow
-                                    required property var modelData
-                                    Layout.fillWidth: true
-                                    spacing: 12
-
-                                    Image {
-                                        Layout.preferredWidth: 32
-                                        Layout.preferredHeight: 32
-                                        source: geometryRow.modelData.swatch
-                                        fillMode: Image.PreserveAspectFit
-                                        mipmap: true
-                                        Accessible.ignored: true
-                                    }
-
-                                    Label {
-                                        Layout.fillWidth: true
-                                        text: geometryRow.modelData.name
-                                        textFormat: Text.PlainText
-                                        wrapMode: Text.Wrap
                                     }
                                 }
                             }
