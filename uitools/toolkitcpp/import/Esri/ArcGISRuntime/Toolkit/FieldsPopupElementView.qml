@@ -79,20 +79,13 @@ ListView {
                 id: fieldValue
                 y: 6
                 width: Math.max(0, parent.width - fieldLabel.width - divider.width)
-                text: model.modelData["formattedValue"] ?? ""
+                readonly property string formattedValue: model.modelData["formattedValue"] ?? ""
+                readonly property bool isLink: /^https?:\/\/[^\s"<>]+$/i.test(formattedValue)
+                textFormat: isLink ? Text.RichText : Text.PlainText
+                text: isLink ? popupView.changeHyperlinkColor(`<a href="${formattedValue.replace(/&/g, "&amp;")}">${qsTr("View")}</a>`) : formattedValue
                 wrapMode: Text.Wrap
                 rightPadding: 10
                 leftPadding: 10
-                Component.onCompleted: {
-                    // Checks to see if the formatted value is a hyperlink.
-                    // If it is, it will modify the text to be a clickable link
-                    // displayed as `View`.
-                    if (text.toLowerCase().startsWith("http")) {
-                        let link = text;
-                        text = popupView.changeHyperlinkColor(`<a href="${link}">View</a>`);
-                        textFormat = Text.RichText;
-                    }
-                }
                 onLinkActivated: link => {
                     // emit signal to bubble up link to PopupViewController
                     controller.clickedUrl(link);

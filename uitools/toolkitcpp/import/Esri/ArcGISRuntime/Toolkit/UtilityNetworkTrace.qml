@@ -36,8 +36,8 @@ import QtQuick.Layouts
  The new trace Tab includes a custom UtilityNetworkTraceStartingPointsModel for displaying the different
  properties of starting points in the UI.
 
- The result Tab itself contains a TabBar of the results made up of custom Tabs defined in
- UtilityNetworkFunctionTraceResultsModel.
+ The results tab shows trace status, warnings, element counts by asset group, and function results.
+ Trace features and geometries are displayed on the map.
  */
 
 Pane {
@@ -58,7 +58,11 @@ Pane {
      */
     property var geoView;
 
-    property bool autoZoomToTraceResults: true
+        /*!
+             \qmlproperty bool autoZoomToTraceResults
+             \brief Whether the map automatically zooms to spatial trace results. Defaults to \c true.
+         */
+        property bool autoZoomToTraceResults: true
 
     Connections {
         target: controller
@@ -168,7 +172,6 @@ Pane {
 
                         ComboBox {
                             Layout.margins: 5
-                            id: traceConfigurationBox
                             model: controller.traceConfigurationNames
                             Layout.fillWidth: true
                             onCurrentIndexChanged: {
@@ -379,15 +382,12 @@ Pane {
                                         Layout.fillWidth: true
 
                                         ComboBox {
-                                            id: multipleTerminalsCombo
                                             Layout.fillWidth: true
                                             padding: 0
                                             visible: hasMultipleTerminals
                                             model: multipleTerminalNames
-                                            onCurrentIndexChanged: {
-                                                if (selectedTerminalIndex !== currentIndex)
-                                                    selectedTerminalIndex = currentIndex;
-                                            }
+                                            currentIndex: selectedTerminalIndex
+                                            onActivated: index => selectedTerminalIndex = index
                                         }
 
                                         Slider {
@@ -400,11 +400,7 @@ Pane {
                                             to: 1.0
                                             visible: hasFractionAlongEdge
                                             value: fractionAlongEdge
-                                            onValueChanged: {
-                                                if (fractionAlongEdge !== value) {
-                                                    fractionAlongEdge = value
-                                                }
-                                            }
+                                            onMoved: fractionAlongEdge = value
                                         }
                                         Label {
                                             text: slider.value.toFixed(2)
@@ -432,7 +428,6 @@ Pane {
             }
 
             ColumnLayout {
-                id: gridLayoutTraceResults
                 spacing: 5
                 width: root.width
 
@@ -645,7 +640,6 @@ Pane {
                     spacing: 8
 
                     Button {
-                        id: zoomResults
                         Layout.fillWidth: true
                         text: qsTr("Zoom to results")
                         enabled: controller.hasTraceExtent
@@ -653,7 +647,6 @@ Pane {
                     }
 
                     Button {
-                        id: clearTraceResults
                         Layout.fillWidth: true
                         text: qsTr("Clear results")
                         onClicked: {

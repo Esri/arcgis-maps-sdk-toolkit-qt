@@ -17,7 +17,6 @@
 #define ESRI_ARCGISRUNTIME_TOOLKIT_UTILITYNETWORKTRACECONTROLLER_H
 
 // Qt headers
-#include <QHash>
 #include <QObject>
 #include <QVariant>
 
@@ -72,7 +71,6 @@ namespace Esri::ArcGISRuntime
       Q_PROPERTY(QVariantList traceElementGroups READ traceElementGroups NOTIFY traceSummaryChanged)
       Q_PROPERTY(bool hasTraceGeometry READ hasTraceGeometry NOTIFY traceSummaryChanged)
       Q_PROPERTY(bool hasTraceExtent READ hasTraceExtent NOTIFY traceExtentChanged)
-      Q_PROPERTY(QVariantList traceGeometries READ traceGeometries NOTIFY traceGeometriesChanged)
       Q_PROPERTY(QString traceError READ traceError NOTIFY traceSummaryChanged)
       Q_PROPERTY(QStringList traceWarnings READ traceWarnings NOTIFY traceSummaryChanged)
       Q_PROPERTY(bool isAddingStartingPointEnabled READ isAddingStartingPointEnabled WRITE setIsAddingStartingPointEnabled NOTIFY
@@ -116,7 +114,6 @@ namespace Esri::ArcGISRuntime
       QVariantList traceElementGroups() const;
       bool hasTraceGeometry() const;
       bool hasTraceExtent() const;
-      QVariantList traceGeometries() const;
       QString traceError() const;
       QStringList traceWarnings() const;
       void setIsTraceInProgress(const bool isTraceInProgress);
@@ -167,7 +164,6 @@ namespace Esri::ArcGISRuntime
       void isTraceInProgressChanged();
       void traceSummaryChanged();
       void traceExtentChanged();
-      void traceGeometriesChanged();
       void isAddingStartingPointEnabledChanged();
       void isAddingStartingPointInProgressChanged();
       void startingPointWarningChanged();
@@ -177,7 +173,8 @@ namespace Esri::ArcGISRuntime
       void isResetResultsEnabledChanged();
 
     private slots:
-      void onTraceCompleted();
+      void invalidateTrace();
+      void onTraceCompleted(quint64 request);
       void onSelectedUtilityNetworkError(const Esri::ArcGISRuntime::ErrorException& e);
       void onFeaturesForElementsCompleted();
 
@@ -201,10 +198,9 @@ namespace Esri::ArcGISRuntime
       void appendTraceWarnings(const QStringList& warnings);
       void updateTraceExtent(const Envelope& featureExtent = {});
       void clearTraceExtent();
-      void appendTraceGeometry(const Geometry& geometry, Symbol* symbol, const QString& name);
+      void appendTraceGeometry(const Geometry& geometry, Symbol* symbol);
 
       QObject* m_geoView = nullptr;
-      QObject* m_startingPointParent = nullptr;
       GraphicsOverlay* m_startingPointsGraphicsOverlay = nullptr;
       UtilityNetwork* m_selectedUtilityNetwork = nullptr;
       QStringList m_traceConfigurationNames;
@@ -223,14 +219,13 @@ namespace Esri::ArcGISRuntime
       bool m_isAddingStartingPointInProgress = false; // if so, it's processing selected points on the map to be starting points
       Symbol* m_startingPointSymbol;
       quint64 m_selectionRequest = 0;
+      quint64 m_traceRequest = 0;
       QString m_startingPointWarning;
       bool m_isInsufficientStartingPoints = true; // during initialization, it cannot be sufficient
       bool m_isAboveMinimumStartingPoint = false; // during initialization, it cannot be more than minimum
       bool m_isResetResultsEnabled = false;
       UtilityTraceParameters* m_utilityTraceParameters = nullptr;
       GraphicsOverlay* m_resultsGraphicsOverlay = nullptr;
-      QHash<const Symbol*, QString> m_resultSwatches;
-      QList<QPair<const Symbol*, QString>> m_traceGeometries;
 
       // these won't get refreshed in refresh() because they shouldn't change
       SimpleMarkerSymbol* m_resultPointSymbol = nullptr;

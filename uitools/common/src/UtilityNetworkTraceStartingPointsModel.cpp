@@ -22,6 +22,7 @@
 #include <Popup.h>
 #include <Symbol.h>
 #include <UtilityElement.h>
+#include <UtilityNetworkSource.h>
 
 #include <QBuffer>
 #include <QFuture>
@@ -29,6 +30,8 @@
 #include <QImage>
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace Esri::ArcGISRuntime::Toolkit
 {
@@ -148,25 +151,37 @@ namespace Esri::ArcGISRuntime::Toolkit
       {
         bool success = false;
         const double fraction = value.toDouble(&success);
-        if (success)
+        if (!success || !std::isfinite(fraction) || fraction < 0.0 || fraction > 1.0 || !startingPoint->hasFractionAlongEdge())
         {
-          startingPoint->setFractionAlongEdge(fraction);
+          return false;
         }
-        return success;
+        if (qFuzzyIsNull(startingPoint->fractionAlongEdge() - fraction))
+        {
+          return true;
+        }
+        startingPoint->setFractionAlongEdge(fraction);
+        break;
       }
       case SelectedTerminalIndexRole:
       {
         bool success = false;
         const int terminalIndex = value.toInt(&success);
-        if (success)
+        if (!success || terminalIndex < 0 || terminalIndex >= startingPoint->multipleTerminalNames().size())
         {
-          startingPoint->setSelectedTerminalNameByIndex(terminalIndex);
+          return false;
         }
-        return success;
+        if (terminalIndex == startingPoint->selectedTerminalIndex())
+        {
+          return true;
+        }
+        startingPoint->setSelectedTerminalNameByIndex(terminalIndex);
+        break;
       }
       default:
         return false;
     }
+    emit dataChanged(index, index, {role});
+    return true;
   }
 
   void UtilityNetworkTraceStartingPointsModel::addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint, ArcGISFeature* feature)
@@ -224,23 +239,35 @@ namespace Esri::ArcGISRuntime::Toolkit
   void UtilityNetworkTraceStartingPointsModel::clear()
   {
     beginResetModel();
+    for (const auto& row : std::as_const(m_data))
+    {
+      if (row.point->parent() == this)
+      {
+        row.point->deleteLater();
+      }
+    }
     m_data.clear();
     endResetModel();
   }
 
   bool UtilityNetworkTraceStartingPointsModel::doesItemAlreadyExist(UtilityElement* utilityElement) const
   {
-    const auto utilityElementId = utilityElement->objectId();
-    return std::any_of(m_data.cbegin(), m_data.cend(), [utilityElementId](const StartingPointRow& row)
+    return std::any_of(m_data.cbegin(), m_data.cend(), [utilityElement](const StartingPointRow& row)
     {
-      return row.point->utilityElement()->objectId() == utilityElementId;
+      const auto* existing = row.point->utilityElement();
+      return existing->objectId() == utilityElement->objectId() &&
+             existing->networkSource()->sourceId() == utilityElement->networkSource()->sourceId();
     });
   }
 
   void UtilityNetworkTraceStartingPointsModel::removeAt(int index)
   {
     beginRemoveRows(QModelIndex(), index, index);
-    m_data.remove(index);
+    auto* point = m_data.takeAt(index).point;
+    if (point->parent() == this)
+    {
+      point->deleteLater();
+    }
     endRemoveRows();
   }
 

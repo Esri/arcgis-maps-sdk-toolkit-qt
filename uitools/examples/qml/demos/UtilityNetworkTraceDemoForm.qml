@@ -23,13 +23,35 @@ DemoPage {
     mapViewContents: Component {
         MapView {
             id: view
-            viewInsets.left: utilityNetworkTrace.visible && width >= utilityNetworkTrace.width + 128 ? utilityNetworkTrace.width : 0
+            readonly property bool compact: width < utilityNetworkTrace.implicitWidth + 128
+            viewInsets.left: !compact && utilityNetworkTrace.visible ? utilityNetworkTrace.width : 0
+            viewInsets.top: compact ? panelToggle.height : 0
+
+            Button {
+                id: panelToggle
+                visible: view.compact
+                width: parent.width
+                height: Math.max(44, implicitHeight)
+                checkable: true
+                text: checked ? qsTr("Show trace") : qsTr("Show map")
+            }
+
+            Connections {
+                target: utilityNetworkTrace.controller
+                function onIsAddingStartingPointEnabledChanged() {
+                    panelToggle.checked = utilityNetworkTrace.controller.isAddingStartingPointEnabled
+                }
+            }
+
             UtilityNetworkTrace {
                 id: utilityNetworkTrace
                 geoView: view
+                visible: !view.compact || !panelToggle.checked
+                height: parent.height - y
                 anchors {
                     left: parent.left
                     top: parent.top
+                    topMargin: view.compact ? panelToggle.height : 0
                 }
             }
             UtilityNetworkTraceDemo {
