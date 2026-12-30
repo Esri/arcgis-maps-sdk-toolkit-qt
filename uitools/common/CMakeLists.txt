@@ -173,6 +173,7 @@ set(ESRI_ARCGISRUNTIME_TOOLKIT_COMMON_IMAGES
     ../common/images/reverse.svg
     ../common/images/search.svg
     ../common/images/trash.svg
+    ../common/images/warning.svg
     ../common/images/x.svg
     ../common/images/zoom-to-object.svg
     ../common/images/video.svg

@@ -202,7 +202,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     }
 
     const float renderScale = 2.0F * static_cast<float>(qGuiApp->devicePixelRatio());
-    const auto* marker = dynamic_cast<const PictureMarkerSymbol*>(symbol);
+    const auto* marker = qobject_cast<const PictureMarkerSymbol*>(symbol);
     const float markerSize = marker ? std::max(marker->width(), marker->height()) : 0.0F;
     const float size = markerSize > 0.0F ? std::clamp(markerSize, 1.0F, swatchSize) : swatchSize;
     symbol->createSwatchAsync(size, size, renderScale)

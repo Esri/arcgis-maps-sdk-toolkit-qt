@@ -81,6 +81,24 @@ Pane {
     wheelEnabled: true
     hoverEnabled: true
 
+    component StatusIcon: Rectangle {
+        id: statusIcon
+        property bool warning: true
+        required property int iconSize
+        implicitWidth: iconSize
+        implicitHeight: iconSize
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            maskEnabled: true
+            maskSource: Image {
+                source: statusIcon.warning ? "qrc:/Esri/ArcGISRuntime/Toolkit/warning.svg"
+                                           : "qrc:/Esri/ArcGISRuntime/Toolkit/information.svg"
+                sourceSize: Qt.size(statusIcon.iconSize, statusIcon.iconSize)
+            }
+        }
+        Accessible.ignored: true
+    }
+
     component StartingPointPane: Pane {
         property var detailsPopup: null
     }
@@ -278,14 +296,14 @@ Pane {
                             visible: controller.isAddingStartingPointEnabled && !controller.isAddingStartingPointInProgress
                             Layout.fillWidth: true
 
-                            Label {
+                            StatusIcon {
                                 visible: controller.startingPointWarning.length > 0
-                                text: "\u26a0\ufe0e"
-                                font.pixelSize: 24
-                                Accessible.ignored: true
+                                iconSize: 24
+                                color: selectionMessage.color
                             }
 
                             Label {
+                                id: selectionMessage
                                 Layout.fillWidth: true
                                 wrapMode: Text.Wrap
                                   text: controller.startingPointWarning || qsTr("Select a starting point on the map.")
@@ -683,11 +701,10 @@ Pane {
                     anchors.topMargin: 10
                     spacing: 8
 
-                    Label {
-                        text: controller.isInsufficientStartingPoints ? "\u26a0\ufe0e" : "\u24d8"
-                        font.pixelSize: 32
+                    StatusIcon {
+                        warning: controller.isInsufficientStartingPoints
+                        iconSize: 32
                         color: startingPointWarning.warningAccent
-                        Accessible.ignored: true
                     }
 
                     Label {
@@ -707,7 +724,7 @@ Pane {
                 Layout.fillWidth: true
                 onClicked: {
                     bar.currentIndex = 1
-                    controller.runTrace("n/a")
+                    controller.runTrace()
                 }
                 enabled: !controller.isInsufficientStartingPoints && !controller.isTraceInProgress && !controller.isAddingStartingPointEnabled
             }

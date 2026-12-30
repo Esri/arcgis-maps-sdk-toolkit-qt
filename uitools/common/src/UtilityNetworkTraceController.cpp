@@ -564,7 +564,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     emit isResetResultsEnabledChanged();
   }
 
-  void UtilityNetworkTraceController::runTrace(const QString& /*name*/)
+  void UtilityNetworkTraceController::runTrace()
   {
     if (isTraceInProgress() || !m_selectedUtilityNetwork || !m_selectedTraceConfiguration)
     {

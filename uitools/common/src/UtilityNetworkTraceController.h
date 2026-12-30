@@ -136,7 +136,7 @@ namespace Esri::ArcGISRuntime
       bool isResetResultsEnabled() const;
       void setIsResetResultsEnabled(bool isResetResultsEnabled);
 
-      Q_INVOKABLE void runTrace(const QString& name);
+      Q_INVOKABLE void runTrace();
 
       QList<Esri::ArcGISRuntime::UtilityNamedTraceConfiguration*> traceConfigurations() const;
 

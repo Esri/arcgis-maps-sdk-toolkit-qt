@@ -25,10 +25,11 @@ DemoPage {
             id: view
             readonly property bool compact: width < utilityNetworkTrace.implicitWidth + 128
             viewInsets.left: !compact && utilityNetworkTrace.visible ? utilityNetworkTrace.width : 0
-            viewInsets.top: compact ? panelToggle.height : 0
+            viewInsets.bottom: compact ? panelToggle.height : 0
 
             Button {
                 id: panelToggle
+                anchors.bottom: parent.bottom
                 visible: view.compact
                 width: parent.width
                 height: Math.max(44, implicitHeight)
@@ -47,11 +48,10 @@ DemoPage {
                 id: utilityNetworkTrace
                 geoView: view
                 visible: !view.compact || !panelToggle.checked
-                height: parent.height - y
                 anchors {
                     left: parent.left
                     top: parent.top
-                    topMargin: view.compact ? panelToggle.height : 0
+                    bottom: view.compact ? panelToggle.top : parent.bottom
                 }
             }
             UtilityNetworkTraceDemo {

@@ -80,9 +80,15 @@ ListView {
                 y: 6
                 width: Math.max(0, parent.width - fieldLabel.width - divider.width)
                 readonly property string formattedValue: model.modelData["formattedValue"] ?? ""
-                readonly property bool isLink: /^https?:\/\/[^\s"<>]+$/i.test(formattedValue)
+                readonly property bool isLink: formattedValue.toLowerCase().startsWith("http")
                 textFormat: isLink ? Text.RichText : Text.PlainText
-                text: isLink ? popupView.changeHyperlinkColor(`<a href="${formattedValue.replace(/&/g, "&amp;")}">${qsTr("View")}</a>`) : formattedValue
+                text: {
+                    if (!isLink)
+                        return formattedValue
+                    const href = formattedValue.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+                                               .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                    return popupView.changeHyperlinkColor(`<a href="${href}">${qsTr("View")}</a>`)
+                }
                 wrapMode: Text.Wrap
                 rightPadding: 10
                 leftPadding: 10
