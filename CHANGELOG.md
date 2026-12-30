@@ -1,11 +1,5 @@
 # Changelog
 
-## Unreleased
-
-* (UtilityNetworkTrace) Improve starting point selection and asset inspection, show trace summaries and warnings, and support automatic and manual zoom to results.
-* (PopupView) Display field labels and values in two wrapping columns and keep links current when field values change.
-* (Calcite) Improve disabled slider contrast.
-
 ## 300.2
 
 * Added `NativeWidget` support to BookmarksView, CoordinateConversion, FloorFilter, NorthArrow, and OverviewMap.
