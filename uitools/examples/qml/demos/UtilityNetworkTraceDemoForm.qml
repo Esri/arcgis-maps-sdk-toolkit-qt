@@ -23,6 +23,7 @@ DemoPage {
     mapViewContents: Component {
         MapView {
             id: view
+            viewInsets.left: utilityNetworkTrace.visible && width >= utilityNetworkTrace.width + 128 ? utilityNetworkTrace.width : 0
             UtilityNetworkTrace {
                 id: utilityNetworkTrace
                 geoView: view

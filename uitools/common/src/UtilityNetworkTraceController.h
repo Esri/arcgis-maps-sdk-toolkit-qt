@@ -17,10 +17,13 @@
 #define ESRI_ARCGISRUNTIME_TOOLKIT_UTILITYNETWORKTRACECONTROLLER_H
 
 // Qt headers
+#include <QHash>
 #include <QObject>
+#include <QVariant>
 
 // STL headers
 #include <Authentication/ArcGISAuthenticationChallengeHandler.h>
+#include <Envelope.h>
 #include <Point.h>
 
 // Other headers
@@ -65,6 +68,13 @@ namespace Esri::ArcGISRuntime
       Q_PROPERTY(UtilityNamedTraceConfiguration* selectedTraceConfiguration READ selectedTraceConfiguration WRITE setSelectedTraceConfiguration NOTIFY
                    selectedTraceConfigurationChanged)
       Q_PROPERTY(bool isTraceInProgress READ isTraceInProgress WRITE setIsTraceInProgress NOTIFY isTraceInProgressChanged)
+      Q_PROPERTY(qsizetype traceElementCount READ traceElementCount NOTIFY traceSummaryChanged)
+      Q_PROPERTY(QVariantList traceElementGroups READ traceElementGroups NOTIFY traceSummaryChanged)
+      Q_PROPERTY(bool hasTraceGeometry READ hasTraceGeometry NOTIFY traceSummaryChanged)
+      Q_PROPERTY(bool hasTraceExtent READ hasTraceExtent NOTIFY traceExtentChanged)
+      Q_PROPERTY(QVariantList traceGeometries READ traceGeometries NOTIFY traceGeometriesChanged)
+      Q_PROPERTY(QString traceError READ traceError NOTIFY traceSummaryChanged)
+      Q_PROPERTY(QStringList traceWarnings READ traceWarnings NOTIFY traceSummaryChanged)
       Q_PROPERTY(bool isAddingStartingPointEnabled READ isAddingStartingPointEnabled WRITE setIsAddingStartingPointEnabled NOTIFY
                    isAddingStartingPointEnabledChanged)
       Q_PROPERTY(bool isAddingStartingPointInProgress READ isAddingStartingPointInProgress WRITE setIsAddingStartingPointInProgress NOTIFY
@@ -102,6 +112,13 @@ namespace Esri::ArcGISRuntime
       void setSelectedTraceConfiguration(UtilityNamedTraceConfiguration* selectedTraceConfiguration);
 
       bool isTraceInProgress() const;
+      qsizetype traceElementCount() const;
+      QVariantList traceElementGroups() const;
+      bool hasTraceGeometry() const;
+      bool hasTraceExtent() const;
+      QVariantList traceGeometries() const;
+      QString traceError() const;
+      QStringList traceWarnings() const;
       void setIsTraceInProgress(const bool isTraceInProgress);
 
       bool isAddingStartingPointEnabled() const;
@@ -133,6 +150,7 @@ namespace Esri::ArcGISRuntime
       Q_INVOKABLE void removeStartingPoint(int index);
 
       Q_INVOKABLE void zoomToStartingPoint(int index);
+      Q_INVOKABLE void zoomToResults();
 
       Q_INVOKABLE void removeAllStartingPoints();
 
@@ -147,6 +165,9 @@ namespace Esri::ArcGISRuntime
       void traceConfigurationNamesChanged();
       void selectedTraceConfigurationChanged();
       void isTraceInProgressChanged();
+      void traceSummaryChanged();
+      void traceExtentChanged();
+      void traceGeometriesChanged();
       void isAddingStartingPointEnabledChanged();
       void isAddingStartingPointInProgressChanged();
       void startingPointWarningChanged();
@@ -177,6 +198,10 @@ namespace Esri::ArcGISRuntime
       void setStartingPointWarning(const QString& warning);
       void setupUtilityNetworks();
       void applyStartingPointWarnings();
+      void appendTraceWarnings(const QStringList& warnings);
+      void updateTraceExtent(const Envelope& featureExtent = {});
+      void clearTraceExtent();
+      void appendTraceGeometry(const Geometry& geometry, Symbol* symbol, const QString& name);
 
       QObject* m_geoView = nullptr;
       QObject* m_startingPointParent = nullptr;
@@ -189,6 +214,11 @@ namespace Esri::ArcGISRuntime
       UtilityNetworkFunctionTraceResultsModel* m_functionResults;
       UtilityTraceResultListModel* m_traceResults = nullptr;
       bool m_isTraceInProgress = false;
+      qsizetype m_traceElementCount = 0;
+      Envelope m_traceExtent;
+      QVariantList m_traceElementGroups;
+      QString m_traceError;
+      QStringList m_traceWarnings;
       bool m_isAddingStartingPointEnabled = false; // if so, user can select points on the map to become starting points
       bool m_isAddingStartingPointInProgress = false; // if so, it's processing selected points on the map to be starting points
       Symbol* m_startingPointSymbol;
@@ -199,6 +229,8 @@ namespace Esri::ArcGISRuntime
       bool m_isResetResultsEnabled = false;
       UtilityTraceParameters* m_utilityTraceParameters = nullptr;
       GraphicsOverlay* m_resultsGraphicsOverlay = nullptr;
+      QHash<const Symbol*, QString> m_resultSwatches;
+      QList<QPair<const Symbol*, QString>> m_traceGeometries;
 
       // these won't get refreshed in refresh() because they shouldn't change
       SimpleMarkerSymbol* m_resultPointSymbol = nullptr;

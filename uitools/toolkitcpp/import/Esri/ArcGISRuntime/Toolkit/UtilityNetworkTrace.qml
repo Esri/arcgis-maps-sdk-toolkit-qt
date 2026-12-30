@@ -58,6 +58,16 @@ Pane {
      */
     property var geoView;
 
+    property bool autoZoomToTraceResults: true
+
+    Connections {
+        target: controller
+        function onTraceExtentChanged() {
+            if (utilityNetworkTrace.autoZoomToTraceResults && controller.hasTraceExtent)
+                controller.zoomToResults()
+        }
+    }
+
     Binding {
         target: controller
         property: "geoView"
@@ -447,45 +457,249 @@ Pane {
                 ListView {
                     id: functionResultsList
                     visible: !controller.isTraceInProgress
-                    anchors.margins: 4
-                    width: parent.width
-                    Layout.preferredHeight: 250
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
                     clip: true
-                    ScrollBar.vertical: ScrollBar {}
+                    ScrollBar.vertical: ScrollBar { id: resultsBar }
+                    readonly property real rowWidth: Math.max(0, width - resultsBar.width - 8)
+                    onVisibleChanged: if (visible) positionViewAtBeginning()
                     model: controller.functionResults
-                    delegate: Pane {
-                        ColumnLayout {
-                            width: functionResultsList.width - (functionResultsList.anchors.margins * 4)
-                            RowLayout {
+
+                    component ResultHeading: AbstractButton {
+                        id: heading
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        implicitHeight: Math.max(40, implicitContentHeight + 12)
+                        checkable: true
+                        checked: true
+                        Accessible.description: checked ? qsTr("Expanded") : qsTr("Collapsed")
+
+                        Connections {
+                            target: controller
+                            function onIsTraceInProgressChanged() {
+                                if (controller.isTraceInProgress)
+                                    heading.checked = true
+                            }
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: 8
+                            Label {
                                 Layout.fillWidth: true
-                                spacing: 1
-                                ColumnLayout {
+                                font.bold: true
+                                text: heading.text
+                                wrapMode: Text.Wrap
+                            }
+                            Label {
+                                Accessible.ignored: true
+                                font.pixelSize: Math.round(heading.font.pixelSize * 1.25)
+                                text: heading.checked ? "\u25be" : "\u25b8"
+                            }
+                        }
+
+                        background: Rectangle {
+                            color: heading.down ? heading.palette.midlight : "transparent"
+                            border.width: heading.visualFocus ? 2 : 0
+                            border.color: heading.palette.highlight
+                            Rectangle {
+                                width: parent.width
+                                height: 1
+                                color: heading.palette.mid
+                            }
+                        }
+                    }
+
+                    header: ColumnLayout {
+                        readonly property bool functionsExpanded: functionHeading.checked
+                        width: functionResultsList.rowWidth
+                        spacing: 8
+                        onHeightChanged: if (visible && !functionResultsList.moving && elementHeading.checked && geometryHeading.checked) Qt.callLater(functionResultsList.positionViewAtBeginning)
+
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 12 - root.spacing
+                            font.bold: true
+                            wrapMode: Text.Wrap
+                            text: {
+                                if (!controller.isResetResultsEnabled)
+                                    return qsTr("No trace has been run.")
+                                if (controller.traceError.length > 0)
+                                    return controller.traceElementCount > 0 ? qsTr("Could not load features") : qsTr("Trace failed")
+                                if (controller.traceElementCount > 0 || controller.hasTraceGeometry || functionResultsList.count > 0)
+                                    return qsTr("Trace completed")
+                                return qsTr("No results found.")
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: controller.traceError.length > 0 || controller.traceWarnings.length > 0
+                            spacing: 8
+
+                            Label {
+                                Layout.fillWidth: true
+                                visible: text.length > 0
+                                text: controller.traceError
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                            }
+
+                            ResultHeading {
+                                id: warningHeading
+                                visible: controller.traceWarnings.length > 0
+                                text: qsTr("Warnings (%L1)").arg(controller.traceWarnings.length)
+                            }
+
+                            Repeater {
+                                model: controller.traceWarnings
+
+                                delegate: Label {
+                                    required property string modelData
                                     Layout.fillWidth: true
+                                    visible: warningHeading.checked
+                                    text: modelData
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
+
+                        ResultHeading {
+                            id: elementHeading
+                            visible: controller.traceElementCount > 0
+                            text: qsTr("Element results (%L1)").arg(controller.traceElementCount)
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: elementHeading.visible && elementHeading.checked
+                            spacing: 8
+
+                            Repeater {
+                                model: controller.traceElementGroups
+
+                                delegate: RowLayout {
+                                    id: groupRow
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: 12
 
                                     Label {
                                         Layout.fillWidth: true
-                                        elide: Text.ElideRight
-                                        text: name + ": " + value
-                                        horizontalAlignment: Text.AlignLeft
+                                        text: groupRow.modelData.name
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                    }
+
+                                    Label {
+                                        Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                                        text: Number(groupRow.modelData.count).toLocaleString(Qt.locale(), "f", 0)
                                     }
                                 }
                             }
                         }
+
+                        ResultHeading {
+                            id: geometryHeading
+                            visible: controller.hasTraceGeometry
+                            text: qsTr("Geometry results")
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: geometryHeading.visible && geometryHeading.checked
+                            spacing: 8
+
+                            Repeater {
+                                model: controller.traceGeometries
+
+                                delegate: RowLayout {
+                                    id: geometryRow
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: 12
+
+                                    Image {
+                                        Layout.preferredWidth: 32
+                                        Layout.preferredHeight: 32
+                                        source: geometryRow.modelData.swatch
+                                        fillMode: Image.PreserveAspectFit
+                                        mipmap: true
+                                        Accessible.ignored: true
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: geometryRow.modelData.name
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
+                        }
+
+                        ResultHeading {
+                            id: functionHeading
+                            visible: functionResultsList.count > 0
+                            text: qsTr("Function results")
+                        }
+                    }
+                    delegate: RowLayout {
+                        id: functionRow
+                        required property string name
+                        required property var value
+                        width: functionResultsList.rowWidth
+                        readonly property bool expanded: functionResultsList.headerItem?.functionsExpanded ?? true
+                        visible: expanded
+                        height: expanded ? implicitHeight : 0
+                        spacing: 12
+
+                        Label {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignTop
+                            topPadding: 6
+                            bottomPadding: 6
+                            text: functionRow.name
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                        }
+
+                        Label {
+                            Layout.maximumWidth: functionRow.width * 0.45
+                            Layout.alignment: Qt.AlignTop | Qt.AlignRight
+                            topPadding: 6
+                            bottomPadding: 6
+                            text: functionRow.value
+                            textFormat: Text.PlainText
+                            horizontalAlignment: Text.AlignRight
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
 
-                Button {
-                    id: clearTraceResults
-                    text: "Clear results"
-                    Layout.alignment: Qt.AlignCenter | Qt.AlignBottom
-                    Layout.maximumWidth: Layout.maximumHeight
-                    padding: 0
-                    onClicked: {
-                        bar.currentIndex = 0
-                        controller.resetTraceResults()
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !controller.isTraceInProgress && controller.isResetResultsEnabled
+                    uniformCellSizes: true
+                    spacing: 8
+
+                    Button {
+                        id: zoomResults
+                        Layout.fillWidth: true
+                        text: qsTr("Zoom to results")
+                        enabled: controller.hasTraceExtent
+                        onClicked: controller.zoomToResults()
                     }
-                    enabled: controller.isResetResultsEnabled
-                    visible: !controller.isTraceInProgress
+
+                    Button {
+                        id: clearTraceResults
+                        Layout.fillWidth: true
+                        text: qsTr("Clear results")
+                        onClicked: {
+                            bar.currentIndex = 0
+                            controller.resetTraceResults()
+                        }
+                    }
                 }
             }
         }
