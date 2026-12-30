@@ -18,7 +18,6 @@ import QtQuick
 Rectangle {
     id: handle
 
-    property var palette
     property bool pressed
     property bool hovered
     property bool vertical
@@ -32,7 +31,8 @@ Rectangle {
     color: handle.pressed && handle.enabled ? Calcite.brandHover : handle.lingeringFocus && handle.enabled || mouseArea.containsMouse && handle.enabled ? Calcite.brand : Calcite.foreground1
     border {
         width: 2
-        color: (handle.lingeringFocus || handle.hovered) && handle.enabled  ? Calcite.brand : Calcite.borderInput
+        color: !handle.enabled ? Calcite.border1
+                       : (handle.lingeringFocus || handle.hovered) ? Calcite.brand : Calcite.borderInput
     }
 
     MouseArea {

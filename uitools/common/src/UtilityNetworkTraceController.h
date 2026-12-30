@@ -18,9 +18,11 @@
 
 // Qt headers
 #include <QObject>
+#include <QVariant>
 
 // STL headers
 #include <Authentication/ArcGISAuthenticationChallengeHandler.h>
+#include <Envelope.h>
 #include <Point.h>
 
 // Other headers
@@ -65,10 +67,17 @@ namespace Esri::ArcGISRuntime
       Q_PROPERTY(UtilityNamedTraceConfiguration* selectedTraceConfiguration READ selectedTraceConfiguration WRITE setSelectedTraceConfiguration NOTIFY
                    selectedTraceConfigurationChanged)
       Q_PROPERTY(bool isTraceInProgress READ isTraceInProgress WRITE setIsTraceInProgress NOTIFY isTraceInProgressChanged)
+      Q_PROPERTY(qsizetype traceElementCount READ traceElementCount NOTIFY traceSummaryChanged)
+      Q_PROPERTY(QVariantList traceElementGroups READ traceElementGroups NOTIFY traceSummaryChanged)
+      Q_PROPERTY(bool hasTraceGeometry READ hasTraceGeometry NOTIFY traceSummaryChanged)
+      Q_PROPERTY(bool hasTraceExtent READ hasTraceExtent NOTIFY traceExtentChanged)
+      Q_PROPERTY(QString traceError READ traceError NOTIFY traceSummaryChanged)
+      Q_PROPERTY(QStringList traceWarnings READ traceWarnings NOTIFY traceSummaryChanged)
       Q_PROPERTY(bool isAddingStartingPointEnabled READ isAddingStartingPointEnabled WRITE setIsAddingStartingPointEnabled NOTIFY
                    isAddingStartingPointEnabledChanged)
       Q_PROPERTY(bool isAddingStartingPointInProgress READ isAddingStartingPointInProgress WRITE setIsAddingStartingPointInProgress NOTIFY
                    isAddingStartingPointInProgressChanged)
+      Q_PROPERTY(QString startingPointWarning MEMBER m_startingPointWarning NOTIFY startingPointWarningChanged)
       Q_PROPERTY(Symbol* startingPointSymbol READ startingPointSymbol WRITE setStartingPointSymbol NOTIFY startingPointSymbolChanged)
       Q_PROPERTY(QAbstractItemModel* startingPoints READ startingPoints CONSTANT)
       Q_PROPERTY(QAbstractItemModel* functionResults READ functionResults CONSTANT)
@@ -101,6 +110,12 @@ namespace Esri::ArcGISRuntime
       void setSelectedTraceConfiguration(UtilityNamedTraceConfiguration* selectedTraceConfiguration);
 
       bool isTraceInProgress() const;
+      qsizetype traceElementCount() const;
+      QVariantList traceElementGroups() const;
+      bool hasTraceGeometry() const;
+      bool hasTraceExtent() const;
+      QString traceError() const;
+      QStringList traceWarnings() const;
       void setIsTraceInProgress(const bool isTraceInProgress);
 
       bool isAddingStartingPointEnabled() const;
@@ -121,7 +136,7 @@ namespace Esri::ArcGISRuntime
       bool isResetResultsEnabled() const;
       void setIsResetResultsEnabled(bool isResetResultsEnabled);
 
-      Q_INVOKABLE void runTrace(const QString& name);
+      Q_INVOKABLE void runTrace();
 
       QList<Esri::ArcGISRuntime::UtilityNamedTraceConfiguration*> traceConfigurations() const;
 
@@ -132,6 +147,7 @@ namespace Esri::ArcGISRuntime
       Q_INVOKABLE void removeStartingPoint(int index);
 
       Q_INVOKABLE void zoomToStartingPoint(int index);
+      Q_INVOKABLE void zoomToResults();
 
       Q_INVOKABLE void removeAllStartingPoints();
 
@@ -146,15 +162,19 @@ namespace Esri::ArcGISRuntime
       void traceConfigurationNamesChanged();
       void selectedTraceConfigurationChanged();
       void isTraceInProgressChanged();
+      void traceSummaryChanged();
+      void traceExtentChanged();
       void isAddingStartingPointEnabledChanged();
       void isAddingStartingPointInProgressChanged();
+      void startingPointWarningChanged();
       void startingPointSymbolChanged();
       void isInsufficientStartingPointsChanged();
       void isAboveMinimumStartingPointChanged();
       void isResetResultsEnabledChanged();
 
     private slots:
-      void onTraceCompleted();
+      void invalidateTrace();
+      void onTraceCompleted(quint64 request);
       void onSelectedUtilityNetworkError(const Esri::ArcGISRuntime::ErrorException& e);
       void onFeaturesForElementsCompleted();
 
@@ -162,12 +182,25 @@ namespace Esri::ArcGISRuntime
       void handleArcGISAuthenticationChallenge(Authentication::ArcGISAuthenticationChallenge* challenge) override;
 
     private:
-      void addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint);
+      enum class SelectionResult
+      {
+        Empty,
+        Failed,
+        Invalid,
+        Duplicate,
+        Added
+      };
+      SelectionResult addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint);
+      void finishStartingPointSelection(SelectionResult result);
+      void setStartingPointWarning(const QString& warning);
       void setupUtilityNetworks();
       void applyStartingPointWarnings();
+      void appendTraceWarnings(const QStringList& warnings);
+      void updateTraceExtent(const Envelope& featureExtent = {});
+      void clearTraceExtent();
+      void appendTraceGeometry(const Geometry& geometry, Symbol* symbol);
 
       QObject* m_geoView = nullptr;
-      QObject* m_startingPointParent = nullptr;
       GraphicsOverlay* m_startingPointsGraphicsOverlay = nullptr;
       UtilityNetwork* m_selectedUtilityNetwork = nullptr;
       QStringList m_traceConfigurationNames;
@@ -177,10 +210,17 @@ namespace Esri::ArcGISRuntime
       UtilityNetworkFunctionTraceResultsModel* m_functionResults;
       UtilityTraceResultListModel* m_traceResults = nullptr;
       bool m_isTraceInProgress = false;
+      qsizetype m_traceElementCount = 0;
+      Envelope m_traceExtent;
+      QVariantList m_traceElementGroups;
+      QString m_traceError;
+      QStringList m_traceWarnings;
       bool m_isAddingStartingPointEnabled = false; // if so, user can select points on the map to become starting points
       bool m_isAddingStartingPointInProgress = false; // if so, it's processing selected points on the map to be starting points
       Symbol* m_startingPointSymbol;
-      Point m_mapPoint;
+      quint64 m_selectionRequest = 0;
+      quint64 m_traceRequest = 0;
+      QString m_startingPointWarning;
       bool m_isInsufficientStartingPoints = true; // during initialization, it cannot be sufficient
       bool m_isAboveMinimumStartingPoint = false; // during initialization, it cannot be more than minimum
       bool m_isResetResultsEnabled = false;

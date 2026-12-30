@@ -1,4 +1,3 @@
-
 /*******************************************************************************
  *  Copyright 2012-2022 Esri
  *
@@ -137,9 +136,9 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   void UtilityNetworkTraceStartingPoint::setSelectedTerminalNameByIndex(int index)
   {
-    if (m_multipleTerminalNames.size() > index)
+    if (index >= 0 && index < m_multipleTerminals.size())
     {
-      m_selectedMultipleTerminal = m_multipleTerminals.at(index);
+      m_utilityElement->setTerminal(m_multipleTerminals.at(index));
       m_selectedTerminalIndex = index;
     }
   }

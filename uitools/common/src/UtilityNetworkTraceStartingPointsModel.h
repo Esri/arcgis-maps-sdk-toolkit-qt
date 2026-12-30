@@ -26,6 +26,8 @@
 namespace Esri::ArcGISRuntime
 {
 
+  class ArcGISFeature;
+  class Popup;
   class UtilityElement;
 
   namespace Toolkit
@@ -48,6 +50,8 @@ namespace Esri::ArcGISRuntime
         HasMultipleTerminalsRole = Qt::UserRole + 5,
         MultipleTerminalNamesRole = Qt::UserRole + 6,
         SelectedTerminalIndexRole = Qt::UserRole + 7,
+        FeatureSwatchRole = Qt::UserRole + 8,
+        AssetPopupRole = Qt::UserRole + 9,
       };
 
       Qt::ItemFlags flags(const QModelIndex& index) const override;
@@ -57,7 +61,7 @@ namespace Esri::ArcGISRuntime
       QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
       bool setData(const QModelIndex& index, const QVariant& value, int role) override;
 
-      void addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint);
+      void addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint, ArcGISFeature* feature = nullptr);
 
       QList<UtilityElement*> utilityElements() const;
 
@@ -77,7 +81,15 @@ namespace Esri::ArcGISRuntime
       void setupRoles();
 
       QHash<int, QByteArray> m_roles;
-      QList<UtilityNetworkTraceStartingPoint*> m_data;
+
+      struct StartingPointRow
+      {
+        UtilityNetworkTraceStartingPoint* point;
+        Popup* popup;
+        QString swatch;
+      };
+
+      QList<StartingPointRow> m_data;
     };
   } // namespace Toolkit
 } // namespace Esri::ArcGISRuntime
