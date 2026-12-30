@@ -266,6 +266,12 @@ ApplicationWindow {
                             top: 10
                         }
                     }
+                    TextArea {
+                        placeholderText: qsTr("Enter multiple lines of text")
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 160
+                    }
                     Button {
                         Layout.alignment: Qt.AlignHCenter
                         text: "Open Dialog"
@@ -351,6 +357,12 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         Layout.maximumWidth: 160
                         model: ["Banana", "Apple", "Coconut"]
+                    }
+
+                    TabBar {
+                        Layout.fillWidth: true
+                        TabButton { text: qsTr("First") }
+                        TabButton { text: qsTr("Second") }
                     }
 
                     Switch {
