@@ -112,9 +112,9 @@ For further details see [Calcite Web TypeFaces](https://esri.github.io/calcite-w
   - [ ] SplitHandle
   - [x] Switch
   - [ ] SwitchDelegate
-  - [ ] TabBar
-  - [ ] TabButton
-  - [ ] TextArea
+  - [x] TabBar
+  - [x] TabButton
+  - [x] TextArea
   - [x] TextField
   - [x] ToolBar
   - [x] ToolButton

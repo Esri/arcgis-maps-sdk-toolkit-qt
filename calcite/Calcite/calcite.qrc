@@ -35,6 +35,9 @@
         <file>SliderHandle.qml</file>
         <file>SpinBox.qml</file>
         <file>Switch.qml</file>
+        <file>TabBar.qml</file>
+        <file>TabButton.qml</file>
+        <file>TextArea.qml</file>
         <file>TextField.qml</file>
         <file>ToolBar.qml</file>
         <file>ToolButton.qml</file>
