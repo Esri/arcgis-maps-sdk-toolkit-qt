@@ -19,7 +19,9 @@ import QtQuick
 import QtQuick.Templates as T
 
 T.TextArea {
-    id: control
+    id: root
+
+    readonly property var styleHints: Qt.styleHints
 
     implicitWidth: Math.max(contentWidth + leftPadding + rightPadding,
                             implicitBackgroundWidth + leftInset + rightInset,
@@ -31,60 +33,70 @@ T.TextArea {
     padding: 5
     wrapMode: TextEdit.Wrap
 
-    color: control.enabled ? Calcite.text1 : Calcite.text2
+    color: root.enabled ? Calcite.text1 : Calcite.text2
     placeholderTextColor: Calcite.text3
     selectionColor: Calcite.brandHover
     selectedTextColor: Calcite.offWhite
 
-    cursorDelegate: Rectangle {
-        id: cursor
-        color: Calcite.text1
-        width: 1
-        visible: control.activeFocus && control.selectionStart === control.selectionEnd
+    cursorDelegate: cursorDelegateComponent
 
-        Connections {
-            target: control
-            function onCursorPositionChanged() {
-                cursor.opacity = 1
-                if (control.activeFocus && Qt.styleHints.cursorFlashTime > 0)
-                    timer.restart()
+    Component {
+        id: cursorDelegateComponent
+
+        Rectangle {
+            id: cursor
+            property bool blinkVisible: true
+            color: Calcite.text1
+            width: 1
+            opacity: blinkVisible ? 1 : 0
+            visible: root.cursorVisible && root.activeFocus &&
+                     root.selectionStart === root.selectionEnd
+
+            Connections {
+                target: root
+                function onCursorPositionChanged() {
+                    cursor.blinkVisible = true
+                    if (root.cursorVisible && root.activeFocus && root.styleHints.cursorFlashTime > 0)
+                        timer.restart()
+                }
             }
-        }
 
-        Timer {
-            id: timer
-            running: control.activeFocus && Qt.styleHints.cursorFlashTime > 0
-            repeat: true
-            interval: Qt.styleHints.cursorFlashTime / 2
-            onTriggered: cursor.opacity = !cursor.opacity ? 1 : 0
-            onRunningChanged: cursor.opacity = 1
+            Timer {
+                id: timer
+                running: root.cursorVisible && root.activeFocus && root.styleHints.cursorFlashTime > 0
+                repeat: true
+                interval: root.styleHints.cursorFlashTime / 2
+                onTriggered: cursor.blinkVisible = !cursor.blinkVisible
+                onRunningChanged: cursor.blinkVisible = true
+            }
         }
     }
 
     Text {
         id: placeholder
-        x: control.leftPadding
-        y: control.topPadding
-        width: control.width - control.leftPadding - control.rightPadding
-        height: control.height - control.topPadding - control.bottomPadding
-        text: control.placeholderText
-        font: control.font
-        color: control.placeholderTextColor
-        horizontalAlignment: control.horizontalAlignment
-        verticalAlignment: control.verticalAlignment
-        wrapMode: control.wrapMode
-        visible: !control.length && !control.preeditText &&
-                 (!control.activeFocus || control.horizontalAlignment !== Qt.AlignHCenter)
+        x: root.leftPadding
+        y: root.topPadding
+        width: root.width - root.leftPadding - root.rightPadding
+        height: root.height - root.topPadding - root.bottomPadding
+        text: root.placeholderText
+        font: root.font
+        color: root.placeholderTextColor
+        horizontalAlignment: root.horizontalAlignment
+        verticalAlignment: root.verticalAlignment
+        wrapMode: root.wrapMode
+        elide: Text.ElideRight
+        visible: !root.length && !root.preeditText &&
+                 (!root.activeFocus || root.horizontalAlignment !== Qt.AlignHCenter)
     }
 
     background: Rectangle {
         implicitWidth: 150
         implicitHeight: 80
         color: Calcite.foreground1
-        opacity: control.enabled ? 1 : 0.3
+        opacity: root.enabled ? 1 : 0.3
         border {
             width: 1
-            color: control.activeFocus ? Calcite.brand : Calcite.borderInput
+            color: root.activeFocus ? Calcite.brand : Calcite.borderInput
         }
     }
 }

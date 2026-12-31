@@ -266,11 +266,15 @@ ApplicationWindow {
                             top: 10
                         }
                     }
-                    TextArea {
-                        placeholderText: qsTr("Enter multiple lines of text")
+                    ScrollView {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.fillWidth: true
                         Layout.maximumWidth: 160
+                        Layout.preferredHeight: 80
+
+                        TextArea {
+                            placeholderText: qsTr("Enter multiple lines of text")
+                        }
                     }
                     Button {
                         Layout.alignment: Qt.AlignHCenter

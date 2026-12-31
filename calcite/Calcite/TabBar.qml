@@ -17,7 +17,7 @@ import QtQuick
 import QtQuick.Templates as T
 
 T.TabBar {
-    id: control
+    id: root
 
     spacing: 24
 
@@ -27,12 +27,11 @@ T.TabBar {
                              contentHeight + topPadding + bottomPadding)
 
     contentItem: ListView {
-        model: control.contentModel
-        currentIndex: control.currentIndex
-        spacing: control.spacing
+        model: root.contentModel
+        currentIndex: root.currentIndex
+        spacing: root.spacing
         orientation: ListView.Horizontal
-        layoutDirection: control.mirrored ? Qt.RightToLeft : Qt.LeftToRight
-        clip: true
+        clip: contentWidth > width
         boundsBehavior: Flickable.StopAtBounds
         snapMode: ListView.SnapToItem
     }
@@ -41,7 +40,7 @@ T.TabBar {
         Rectangle {
             width: parent.width
             height: 1
-            y: control.position === T.TabBar.Footer ? 0 : parent.height - height
+            y: root.position === T.TabBar.Footer ? 0 : parent.height - height
             color: Calcite.border1
         }
     }

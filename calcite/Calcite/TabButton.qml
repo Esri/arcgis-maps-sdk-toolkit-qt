@@ -18,7 +18,7 @@ import QtQuick.Controls.impl
 import QtQuick.Templates as T
 
 T.TabButton {
-    id: control
+    id: root
 
     implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
                             implicitContentWidth + leftPadding + rightPadding)
@@ -30,42 +30,63 @@ T.TabButton {
     leftPadding: 4
     rightPadding: 4
     spacing: 8
-    icon.width: 16
-    icon.height: 16
-    readonly property color tabTextColor: !control.enabled ? Calcite.text3 :
-                                          control.checked || control.hovered || control.down ? Calcite.text1 :
-                                                                                              Calcite.text3
-    icon.color: tabTextColor
+    icon {
+        width: 16
+        height: 16
+        color: root.tabTextColor
+    }
+    readonly property color tabTextColor: !root.enabled ? Calcite.text3 :
+                                          root.checked || root.hovered || root.down ? Calcite.text1 :
+                                                                                      Calcite.text3
 
     contentItem: IconLabel {
-        spacing: control.spacing
-        mirrored: control.mirrored
-        display: control.display
-        icon: control.icon
-        text: control.text
-        font: control.font
-        color: control.tabTextColor
+        spacing: root.spacing
+        mirrored: root.mirrored
+        display: root.display
+        icon: root.icon
+        text: root.text
+        font: root.font
+        color: root.tabTextColor
     }
 
     background: Item {
         implicitHeight: 40
         Rectangle {
-            id: selectedIndicator
             width: parent.width
-            height: control.checked && control.visualFocus ? 4 : 2
-            y: control.T.TabBar.position === T.TabBar.Footer ? 0 : parent.height - height
-            color: control.checked || control.down || control.visualFocus ? Calcite.brand :
-                   control.hovered ? Calcite.border3 : "transparent"
-            visible: control.enabled &&
-                     (control.checked || control.hovered || control.down || control.visualFocus)
+            height: root.checked && root.visualFocus ? 4 : 2
+            y: root.T.TabBar.position === T.TabBar.Footer ? 0 : parent.height - height
+            color: root.checked || root.down || root.visualFocus ? Calcite.brand : Calcite.border3
+            visible: root.enabled &&
+                     (root.checked || root.hovered || root.down || root.visualFocus)
         }
 
-        Rectangle {
+        Item {
             anchors.fill: parent
             anchors.margins: 2
-            color: "transparent"
-            border.color: Calcite.brandHover
-            visible: control.visualFocus
+            visible: root.visualFocus
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Calcite.brandHover
+            }
+            Rectangle {
+                width: parent.width
+                height: 1
+                y: parent.height - height
+                color: Calcite.brandHover
+            }
+            Rectangle {
+                width: 1
+                height: parent.height
+                color: Calcite.brandHover
+            }
+            Rectangle {
+                width: 1
+                height: parent.height
+                x: parent.width - width
+                color: Calcite.brandHover
+            }
         }
     }
 }
