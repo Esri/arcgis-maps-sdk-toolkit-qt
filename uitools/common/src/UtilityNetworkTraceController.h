@@ -138,6 +138,8 @@ namespace Esri::ArcGISRuntime
 
       Q_INVOKABLE void runTrace();
 
+      Q_INVOKABLE void loadAsync(const QStringList& visibleTraceNames = {});
+
       QList<Esri::ArcGISRuntime::UtilityNamedTraceConfiguration*> traceConfigurations() const;
 
       Q_INVOKABLE UtilityTraceResultListModel* traceResults();
@@ -160,6 +162,7 @@ namespace Esri::ArcGISRuntime
       void selectedUtilityNetworkChanged(Esri::ArcGISRuntime::UtilityNetwork* newValue);
       void startingPointsChanged();
       void traceConfigurationNamesChanged();
+      void traceConfigurationsLoaded(const QString& errorMessage);
       void selectedTraceConfigurationChanged();
       void isTraceInProgressChanged();
       void traceSummaryChanged();
@@ -182,6 +185,8 @@ namespace Esri::ArcGISRuntime
       void handleArcGISAuthenticationChallenge(Authentication::ArcGISAuthenticationChallenge* challenge) override;
 
     private:
+      quint64 resetTraceConfigurations(bool loading = false);
+
       enum class SelectionResult
       {
         Empty,
@@ -220,6 +225,8 @@ namespace Esri::ArcGISRuntime
       Symbol* m_startingPointSymbol;
       quint64 m_selectionRequest = 0;
       quint64 m_traceRequest = 0;
+      quint64 m_configurationRequest = 0;
+      bool m_loadingConfigurations = false;
       QString m_startingPointWarning;
       bool m_isInsufficientStartingPoints = true; // during initialization, it cannot be sufficient
       bool m_isAboveMinimumStartingPoint = false; // during initialization, it cannot be more than minimum

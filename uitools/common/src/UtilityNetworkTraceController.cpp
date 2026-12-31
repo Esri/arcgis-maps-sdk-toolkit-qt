@@ -228,6 +228,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     setIsAddingStartingPointEnabled(false);
     invalidateTrace();
     m_geoView = geoView;
+    resetTraceConfigurations();
 
     // Important that this emit happens before the below connections,
     // as this emit will destroy the connections set up below.
@@ -239,40 +240,7 @@ namespace Esri::ArcGISRuntime::Toolkit
       {
         if (network)
         {
-          auto* view = qobject_cast<MapViewToolkit*>(m_geoView);
-          auto* map = view ? view->map() : nullptr;
-          if (!map)
-          {
-            return;
-          }
-
-          auto traceConfigs =
-            map->item() ? map->namedTraceConfigurationsFromUtilityNetworkAsync(network) : network->queryNamedTraceConfigurationsAsync(nullptr);
-          traceConfigs.then(this, [this, network, map](const QList<UtilityNamedTraceConfiguration*>& utilityNamedTraceConfigurationResults)
-          {
-            auto* currentView = qobject_cast<MapViewToolkit*>(m_geoView);
-            if (!currentView || currentView->map() != map || network != m_selectedUtilityNetwork)
-            {
-              return;
-            }
-
-            m_traceConfigurations = utilityNamedTraceConfigurationResults;
-            std::sort(std::begin(m_traceConfigurations), std::end(m_traceConfigurations), [](const auto& a, const auto& b)
-            {
-              return a->name() < b->name();
-            });
-
-            QStringList traceConfigNamesTemp{};
-
-            for (const auto& traceConfig : m_traceConfigurations)
-            {
-              traceConfigNamesTemp.append(traceConfig->name());
-            }
-
-            setTraceConfigurationNames(traceConfigNamesTemp);
-
-            setSelectedTraceConfiguration(m_traceConfigurations.value(0));
-          });
+          loadAsync();
         }
         else
         {
@@ -393,6 +361,104 @@ namespace Esri::ArcGISRuntime::Toolkit
   QAbstractItemModel* UtilityNetworkTraceController::functionResults() const
   {
     return m_functionResults;
+  }
+
+  quint64 UtilityNetworkTraceController::resetTraceConfigurations(bool loading)
+  {
+    const auto request = ++m_configurationRequest;
+    const bool wasLoading = m_loadingConfigurations;
+    m_loadingConfigurations = loading;
+    for (auto* configuration : std::as_const(m_traceConfigurations))
+    {
+      configuration->deleteLater();
+    }
+    m_traceConfigurations.clear();
+    setSelectedTraceConfiguration(nullptr);
+    if (request == m_configurationRequest)
+    {
+      setTraceConfigurationNames({});
+    }
+    if (wasLoading)
+    {
+      emit traceConfigurationsLoaded(tr("Trace configuration loading was canceled."));
+    }
+    return request;
+  }
+
+  void UtilityNetworkTraceController::loadAsync(const QStringList& visibleTraceNames)
+  {
+    const auto request = resetTraceConfigurations(true);
+    if (request != m_configurationRequest)
+    {
+      return;
+    }
+    auto* view = qobject_cast<MapViewToolkit*>(m_geoView);
+    auto* map = view ? view->map() : nullptr;
+    auto* network = m_selectedUtilityNetwork;
+    if (!map || !network)
+    {
+      m_loadingConfigurations = false;
+      emit traceConfigurationsLoaded(tr("Select a map and utility network before loading trace configurations."));
+      return;
+    }
+
+    auto query =
+      map->item() ? map->namedTraceConfigurationsFromUtilityNetworkAsync(network, this) : network->queryNamedTraceConfigurationsAsync(nullptr, this);
+    query
+      .then(this,
+            [this, request, map, network, visibleTraceNames](const QList<UtilityNamedTraceConfiguration*>& configurations)
+    {
+      auto* currentView = qobject_cast<MapViewToolkit*>(m_geoView);
+      if (request != m_configurationRequest || !currentView || currentView->map() != map || network != m_selectedUtilityNetwork)
+      {
+        qDeleteAll(configurations);
+        if (request == m_configurationRequest)
+        {
+          resetTraceConfigurations();
+        }
+        return;
+      }
+
+      for (auto* configuration : configurations)
+      {
+        if (visibleTraceNames.isEmpty() || visibleTraceNames.contains(configuration->name(), Qt::CaseInsensitive))
+        {
+          m_traceConfigurations.append(configuration);
+        }
+        else
+        {
+          configuration->deleteLater();
+        }
+      }
+      std::sort(m_traceConfigurations.begin(), m_traceConfigurations.end(), [](const auto* left, const auto* right)
+      {
+        return left->name() < right->name();
+      });
+      QStringList names;
+      for (const auto* configuration : std::as_const(m_traceConfigurations))
+      {
+        names.append(configuration->name());
+      }
+      setSelectedTraceConfiguration(m_traceConfigurations.value(0));
+      if (request == m_configurationRequest)
+      {
+        setTraceConfigurationNames(names);
+      }
+      if (request == m_configurationRequest)
+      {
+        m_loadingConfigurations = false;
+        emit traceConfigurationsLoaded({});
+      }
+    })
+      .onFailed(this, [this, request](const ErrorException& error)
+    {
+      if (request == m_configurationRequest)
+      {
+        m_loadingConfigurations = false;
+        const auto message = error.error().message();
+        emit traceConfigurationsLoaded(message.isEmpty() ? tr("Could not load trace configurations.") : message);
+      }
+    });
   }
 
   QStringList UtilityNetworkTraceController::traceConfigurationNames() const
@@ -623,9 +689,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     invalidateTrace();
     delete m_selectedUtilityNetwork;
     m_selectedUtilityNetwork = nullptr;
-    delete m_selectedTraceConfiguration;
-    m_selectedTraceConfiguration = nullptr;
-    m_traceConfigurations.clear();
+    resetTraceConfigurations();
     m_startingPoints->clear();
     m_functionResults->clear();
     m_startingPointsGraphicsOverlay->graphics()->clear();
@@ -1178,6 +1242,11 @@ namespace Esri::ArcGISRuntime::Toolkit
 
       setIsInsufficientStartingPoints(m_startingPoints->size() < minimum);
       setIsAboveMinimumStartingPoint(m_startingPoints->size() > minimum);
+    }
+    else
+    {
+      setIsInsufficientStartingPoints(false);
+      setIsAboveMinimumStartingPoint(false);
     }
   }
 

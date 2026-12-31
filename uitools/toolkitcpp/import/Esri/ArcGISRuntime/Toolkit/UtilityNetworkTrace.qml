@@ -58,6 +58,26 @@ Pane {
      */
     property var geoView;
 
+    /*!
+        \qmlmethod void UtilityNetworkTrace::loadAsync(var visibleTraceNames)
+        Reloads the selected network's available trace configurations, matching
+        \a visibleTraceNames by name, ignoring case. Pass null or an empty list
+        to show all available configurations. Web maps retain their configured subset.
+
+        Listen to \l traceConfigurationsLoaded for completion or errors.
+    */
+    function loadAsync(visibleTraceNames) {
+        controller.loadAsync(visibleTraceNames ?? [])
+    }
+
+    /*!
+        \qmlsignal UtilityNetworkTrace::traceConfigurationsLoaded(string errorMessage)
+        Emitted when automatic or explicit loading finishes. The \a errorMessage
+        is empty on success, including when no names match. A new load cancels
+        any pending load and reports its cancellation through this signal.
+    */
+    signal traceConfigurationsLoaded(string errorMessage)
+
         /*!
              \qmlproperty bool autoZoomToTraceResults
              \brief Whether the map automatically zooms to spatial trace results. Defaults to \c true.
@@ -66,6 +86,9 @@ Pane {
 
     Connections {
         target: controller
+        function onTraceConfigurationsLoaded(errorMessage) {
+            utilityNetworkTrace.traceConfigurationsLoaded(errorMessage)
+        }
         function onTraceExtentChanged() {
             if (utilityNetworkTrace.autoZoomToTraceResults && controller.hasTraceExtent)
                 controller.zoomToResults()
@@ -726,7 +749,8 @@ Pane {
                     bar.currentIndex = 1
                     controller.runTrace()
                 }
-                enabled: !controller.isInsufficientStartingPoints && !controller.isTraceInProgress && !controller.isAddingStartingPointEnabled
+                enabled: controller.traceConfigurationNames.length > 0 && !controller.isInsufficientStartingPoints
+                         && !controller.isTraceInProgress && !controller.isAddingStartingPointEnabled
             }
         }
     }
