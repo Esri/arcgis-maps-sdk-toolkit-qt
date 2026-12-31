@@ -34,6 +34,8 @@ namespace Ui
 namespace Esri::ArcGISRuntime
 {
 
+  class GraphicsOverlay;
+  class GraphicsOverlayListModel;
   class LocalSceneViewWidget;
   class MapGraphicsView;
   class NativeWidget;
@@ -74,10 +76,14 @@ namespace Esri::ArcGISRuntime
     private:
       void updateIcons();
       void populateConversionMenu(QMenu* menu);
+      void flashInGeoView(GraphicsOverlayListModel* overlays, NativeWidget* nativeView);
+      void clearFlash();
 
       CoordinateConversionController* m_controller = nullptr;
       QMenu* m_resultsMenu = nullptr;
       QPointer<Flash> m_flash;
+      QPointer<GraphicsOverlay> m_flashOverlay;
+      QPointer<GraphicsOverlayListModel> m_flashOverlays;
       Ui::CoordinateConversion* m_ui = nullptr;
     };
 
