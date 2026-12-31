@@ -22,19 +22,27 @@
 #include "Internal/Flash.h"
 
 // Toolkit Controller headers
+#include "ApplyToGeoView.h"
 #include "CoordinateConversionController.h"
 #include "CoordinateConversionResult.h"
 #include "GenericListModel.h"
 #include "GenericTableProxyModel.h"
 
 // ArcGISRuntime headers
+#include <Graphic.h>
+#include <GraphicListModel.h>
+#include <GraphicsOverlay.h>
+#include <GraphicsOverlayListModel.h>
 #include <LocalSceneViewWidget.h>
 #include <MapGraphicsView.h>
 #include <NativeWidget.h>
 #include <SceneGraphicsView.h>
+#include <SimpleMarkerSymbol.h>
+#include <SymbolTypes.h>
 
 // Qt headers
 #include <QAbstractButton>
+#include <QApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QEvent>
@@ -45,13 +53,17 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QPainter>
+#include <QVariantAnimation>
 #include <QVBoxLayout>
 
 // std headers
 #include <cmath>
+#include <utility>
 
 namespace Esri::ArcGISRuntime::Toolkit
 {
+  static constexpr int FLASH_RADIUS = 8;
+  static constexpr int FLASH_DURATION_MS = 750;
 
   /*!
     \class Esri::ArcGISRuntime::Toolkit::CoordinateConversion
@@ -81,11 +93,11 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_ui->setupUi(this);
     updateIcons();
 
-    auto coordinateEditDelegate = new CoordinateEditDelegate(m_ui->resultsView);
+    auto* coordinateEditDelegate = new CoordinateEditDelegate(m_ui->resultsView);
     coordinateEditDelegate->setController(m_controller);
     m_ui->resultsView->setItemDelegate(coordinateEditDelegate);
 
-    auto tableModel = new GenericTableProxyModel(this);
+    auto* tableModel = new GenericTableProxyModel(this);
     tableModel->setSourceModel(m_controller->conversionResults());
     m_ui->resultsView->setModel(tableModel);
     m_ui->resultsView->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
@@ -142,10 +154,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
     connect(m_ui->flash, &QPushButton::clicked, this, &CoordinateConversion::flash);
 
-    connect(m_controller, &CoordinateConversionController::geoViewChanged, this, [this]()
-    {
-      delete m_flash;
-    });
+    connect(m_controller, &CoordinateConversionController::geoViewChanged, this, &CoordinateConversion::clearFlash);
   }
 
   /*!
@@ -153,7 +162,7 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
   CoordinateConversion::~CoordinateConversion()
   {
-    delete m_flash;
+    clearFlash();
     delete m_ui;
   }
 
@@ -279,7 +288,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     auto index = m_ui->resultsView->indexAt(point);
     if (index.isValid())
     {
-      auto action = menu->addAction("Delete");
+      auto* action = menu->addAction("Delete");
       connect(action, &QAction::triggered, menu, [this, index, menu]()
       {
         m_ui->resultsView->model()->removeRow(index.row());
@@ -297,35 +306,92 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
   void CoordinateConversion::flash()
   {
-    delete m_flash;
+    clearFlash();
 
-    QWidget* overlayHost = qobject_cast<NativeWidget*>(m_controller->geoView());
-    if (auto* graphicsView = qobject_cast<QGraphicsView*>(m_controller->geoView()))
+    auto* geoView = m_controller->geoView();
+    auto* nativeView = qobject_cast<NativeWidget*>(geoView);
+    QWidget* overlayHost = nativeView;
+    if (auto* graphicsView = qobject_cast<QGraphicsView*>(geoView))
     {
       overlayHost = graphicsView->viewport();
     }
-    if (!overlayHost)
+    if (!overlayHost || m_controller->currentPoint().isEmpty())
     {
       return;
     }
 
     const auto point = m_controller->screenCoordinate();
-    if (point.x() < 0.0 || point.y() < 0.0 || point.x() >= overlayHost->width() || point.y() >= overlayHost->height())
+    if (!std::isfinite(point.x()) || !std::isfinite(point.y()) || point.x() < 0.0 || point.y() < 0.0 || point.x() >= overlayHost->width() ||
+        point.y() >= overlayHost->height())
     {
       return;
     }
 
-    constexpr int radius = 8;
+    // Draw in the native view rather than relying on child widget compositing.
+    if (nativeView)
+    {
+      const auto flashInView = [this, nativeView](auto* view)
+      {
+        flashInGeoView(view->graphicsOverlays(), nativeView);
+      };
+      applyToGeoView(geoView, flashInView, flashInView);
+      return;
+    }
     m_flash = new Flash(overlayHost);
-    m_flash->setRadius(radius);
+    m_flash->setRadius(FLASH_RADIUS);
     m_flash->setTargetColor(QApplication::palette().color(QPalette::Highlight));
     m_flash->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_flash->setFocusPolicy(Qt::NoFocus);
-    m_flash->setGeometry(QRect((point - QPointF(radius, radius)).toPoint(), QSize(2 * radius, 2 * radius)));
+    m_flash->setGeometry(QRect((point - QPointF(FLASH_RADIUS, FLASH_RADIUS)).toPoint(), QSize(2 * FLASH_RADIUS, 2 * FLASH_RADIUS)));
     m_flash->setPoint(point - QPointF(m_flash->pos()));
     m_flash->show();
     m_flash->raise();
-    m_flash->play(750);
+    m_flash->play(FLASH_DURATION_MS);
+  }
+
+  void CoordinateConversion::flashInGeoView(GraphicsOverlayListModel* overlays, NativeWidget* nativeView)
+  {
+    auto* overlay = new GraphicsOverlay(nativeView);
+    auto* symbol =
+      new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Circle, QApplication::palette().color(QPalette::Highlight), 2 * FLASH_RADIUS, overlay);
+    auto* graphic = new Graphic(m_controller->currentPoint(), symbol, overlay);
+    overlay->graphics()->append(graphic);
+    overlay->setOpacity(0.0F);
+
+    auto* animation = new QVariantAnimation(overlay);
+    animation->setDuration(FLASH_DURATION_MS);
+    animation->setStartValue(0.0);
+    animation->setKeyValueAt(0.5, 1.0);
+    animation->setEndValue(0.0);
+    const auto updateOpacity = [overlay](const QVariant& value)
+    {
+      overlay->setOpacity(value.toFloat());
+    };
+    connect(animation, &QVariantAnimation::valueChanged, overlay, updateOpacity);
+    // Queue cleanup so the animation is not destroyed while emitting finished().
+    const auto removeFlash = [this]
+    {
+      clearFlash();
+    };
+    connect(animation, &QVariantAnimation::finished, overlay, removeFlash, Qt::QueuedConnection);
+
+    m_flashOverlays = overlays;
+    m_flashOverlay = overlay;
+    overlays->append(overlay);
+    animation->start();
+  }
+
+  void CoordinateConversion::clearFlash()
+  {
+    delete m_flash;
+
+    const auto overlay = std::exchange(m_flashOverlay, nullptr);
+    const auto overlays = std::exchange(m_flashOverlays, nullptr);
+    if (overlay && overlays)
+    {
+      overlays->removeOne(overlay);
+    }
+    delete overlay;
   }
 
 } // namespace Esri::ArcGISRuntime::Toolkit
