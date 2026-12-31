@@ -53,7 +53,7 @@ T.TabButton {
             id: selectedIndicator
             width: parent.width
             height: control.checked && control.visualFocus ? 4 : 2
-            y: control.TabBar.position === T.TabBar.Footer ? 0 : parent.height - height
+            y: control.T.TabBar.position === T.TabBar.Footer ? 0 : parent.height - height
             color: control.checked || control.down || control.visualFocus ? Calcite.brand :
                    control.hovered ? Calcite.border3 : "transparent"
             visible: control.enabled &&
