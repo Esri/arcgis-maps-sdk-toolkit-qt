@@ -235,17 +235,27 @@ namespace Esri::ArcGISRuntime::Toolkit
 
     if (auto* mapView = qobject_cast<MapViewToolkit*>(m_geoView))
     {
-      connect(this,
-              &UtilityNetworkTraceController::selectedUtilityNetworkChanged, // this should've already been handled and newValue used
-              this,
-              [this](UtilityNetwork* newValue) // when it's used, we also need to use it
+      connect(this, &UtilityNetworkTraceController::selectedUtilityNetworkChanged, this, [this](UtilityNetwork* network)
       {
-        if (newValue)
+        if (network)
         {
-          auto traceConfigs = m_selectedUtilityNetwork->queryNamedTraceConfigurationsAsync(nullptr).then(
-            this, [this](const QList<UtilityNamedTraceConfiguration*>& utilityNamedTraceConfigurationResults)
+          auto* view = qobject_cast<MapViewToolkit*>(m_geoView);
+          auto* map = view ? view->map() : nullptr;
+          if (!map)
           {
-            m_traceConfigurations.clear();
+            return;
+          }
+
+          auto traceConfigs =
+            map->item() ? map->namedTraceConfigurationsFromUtilityNetworkAsync(network) : network->queryNamedTraceConfigurationsAsync(nullptr);
+          traceConfigs.then(this, [this, network, map](const QList<UtilityNamedTraceConfiguration*>& utilityNamedTraceConfigurationResults)
+          {
+            auto* currentView = qobject_cast<MapViewToolkit*>(m_geoView);
+            if (!currentView || currentView->map() != map || network != m_selectedUtilityNetwork)
+            {
+              return;
+            }
+
             m_traceConfigurations = utilityNamedTraceConfigurationResults;
             std::sort(std::begin(m_traceConfigurations), std::end(m_traceConfigurations), [](const auto& a, const auto& b)
             {
@@ -261,11 +271,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
             setTraceConfigurationNames(traceConfigNamesTemp);
 
-            if (!m_traceConfigurations.isEmpty())
-            {
-              // select the first trace configuration by default
-              m_selectedTraceConfiguration = m_traceConfigurations.at(0);
-            }
+            setSelectedTraceConfiguration(m_traceConfigurations.value(0));
           });
         }
         else
