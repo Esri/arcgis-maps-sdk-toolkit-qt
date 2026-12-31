@@ -58,7 +58,6 @@
 
 // std headers
 #include <cmath>
-#include <utility>
 
 namespace Esri::ArcGISRuntime::Toolkit
 {
@@ -385,11 +384,13 @@ namespace Esri::ArcGISRuntime::Toolkit
   {
     delete m_flash;
 
-    const auto overlay = std::exchange(m_flashOverlay, nullptr);
-    const auto overlays = std::exchange(m_flashOverlays, nullptr);
-    if (overlay && overlays)
+    QPointer<GraphicsOverlay> overlay;
+    QPointer<GraphicsOverlayListModel> overlayList;
+    m_flashOverlay.swap(overlay);
+    m_flashOverlays.swap(overlayList);
+    if (overlay && overlayList)
     {
-      overlays->removeOne(overlay);
+      overlayList->removeOne(overlay);
     }
     delete overlay;
   }
