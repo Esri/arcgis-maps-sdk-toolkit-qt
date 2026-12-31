@@ -46,13 +46,14 @@ T.TextArea {
             target: control
             function onCursorPositionChanged() {
                 cursor.opacity = 1
-                timer.restart()
+                if (control.activeFocus && Qt.styleHints.cursorFlashTime > 0)
+                    timer.restart()
             }
         }
 
         Timer {
             id: timer
-            running: control.activeFocus
+            running: control.activeFocus && Qt.styleHints.cursorFlashTime > 0
             repeat: true
             interval: Qt.styleHints.cursorFlashTime / 2
             onTriggered: cursor.opacity = !cursor.opacity ? 1 : 0
