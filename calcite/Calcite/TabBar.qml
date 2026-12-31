@@ -31,6 +31,7 @@ T.TabBar {
         currentIndex: control.currentIndex
         spacing: control.spacing
         orientation: ListView.Horizontal
+        layoutDirection: control.mirrored ? Qt.RightToLeft : Qt.LeftToRight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         snapMode: ListView.SnapToItem
