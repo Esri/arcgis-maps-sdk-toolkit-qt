@@ -83,6 +83,9 @@ namespace Esri::ArcGISRuntime
       Q_PROPERTY(Symbol* startingPointSymbol READ startingPointSymbol WRITE setStartingPointSymbol NOTIFY startingPointSymbolChanged)
       Q_PROPERTY(QAbstractItemModel* startingPoints READ startingPoints CONSTANT)
       Q_PROPERTY(QAbstractItemModel* barriers READ barriers CONSTANT)
+      Q_PROPERTY(bool isAddingBarrierEnabled READ isAddingBarrierEnabled WRITE setIsAddingBarrierEnabled NOTIFY isAddingBarrierEnabledChanged)
+      Q_PROPERTY(bool isAddingBarrierInProgress READ isAddingBarrierInProgress NOTIFY isAddingBarrierInProgressChanged)
+      Q_PROPERTY(QString barrierWarning MEMBER m_barrierWarning NOTIFY barrierWarningChanged)
       Q_PROPERTY(Symbol* barrierSymbol READ barrierSymbol WRITE setBarrierSymbol NOTIFY barrierSymbolChanged)
       Q_PROPERTY(QAbstractItemModel* functionResults READ functionResults CONSTANT)
       Q_PROPERTY(QStringList traceConfigurationNames READ traceConfigurationNames NOTIFY traceConfigurationNamesChanged)
@@ -105,6 +108,9 @@ namespace Esri::ArcGISRuntime
 
       QAbstractItemModel* startingPoints() const;
       QAbstractItemModel* barriers() const;
+      bool isAddingBarrierEnabled() const;
+      void setIsAddingBarrierEnabled(bool enabled);
+      bool isAddingBarrierInProgress() const;
 
       QAbstractItemModel* functionResults() const;
 
@@ -124,7 +130,7 @@ namespace Esri::ArcGISRuntime
       void setIsTraceInProgress(const bool isTraceInProgress);
 
       bool isAddingStartingPointEnabled() const;
-      void setIsAddingStartingPointEnabled(const bool isAddingStartingPointEnabled);
+      void setIsAddingStartingPointEnabled(bool enabled);
 
       bool isAddingStartingPointInProgress() const;
       void setIsAddingStartingPointInProgress(const bool isAddingStartingPointInProgress);
@@ -176,6 +182,9 @@ namespace Esri::ArcGISRuntime
       void selectedUtilityNetworkChanged(Esri::ArcGISRuntime::UtilityNetwork* newValue);
       void startingPointsChanged();
       void barriersChanged();
+      void isAddingBarrierEnabledChanged();
+      void isAddingBarrierInProgressChanged();
+      void barrierWarningChanged();
       void barrierSymbolChanged();
       void traceConfigurationNamesChanged();
       void traceConfigurationsLoaded(const QString& errorMessage);
@@ -211,6 +220,13 @@ namespace Esri::ArcGISRuntime
         Added
       };
 
+      enum class SelectionMode
+      {
+        None,
+        StartingPoint,
+        Barrier
+      };
+
       struct TraceLocations
       {
         TraceLocations(UtilityNetworkTraceLocationsModel* locationsModel, Symbol* markerSymbol, QObject* parent);
@@ -226,9 +242,12 @@ namespace Esri::ArcGISRuntime
       void zoomToTraceLocation(const TraceLocations& locations, int index);
       SelectionResult addTraceLocation(const TraceLocations& locations, ArcGISFeature* identifiedFeature, const Point& mapPoint);
       SelectionResult addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint);
-      SelectionResult processStartingPointCandidates(const QList<IdentifyLayerResult*>& results, const Point& mapPoint, quint64 request);
-      void finishStartingPointSelection(SelectionResult result);
+      SelectionResult processSelectionCandidates(const QList<IdentifyLayerResult*>& results, const Point& mapPoint, quint64 request);
+      void finishSelection(SelectionResult result);
       void setStartingPointWarning(const QString& warning);
+      void setSelectionMode(SelectionMode mode);
+      void setBarrierWarning(const QString& warning);
+      void setIsAddingBarrierInProgress(bool inProgress);
       void setupUtilityNetworks();
       void applyStartingPointWarnings();
       void appendTraceWarnings(const QStringList& warnings);
@@ -253,7 +272,9 @@ namespace Esri::ArcGISRuntime
       QVariantList m_traceElementGroups;
       QString m_traceError;
       QStringList m_traceWarnings;
-      bool m_isAddingStartingPointEnabled = false; // if so, user can select points on the map to become starting points
+      SelectionMode m_selectionMode = SelectionMode::None;
+      bool m_isAddingBarrierInProgress = false;
+      QString m_barrierWarning;
       bool m_isAddingStartingPointInProgress = false; // if so, it's processing selected points on the map to be starting points
       quint64 m_selectionRequest = 0;
       quint64 m_traceRequest = 0;

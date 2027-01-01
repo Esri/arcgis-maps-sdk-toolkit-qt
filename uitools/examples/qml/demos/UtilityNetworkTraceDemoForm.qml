@@ -38,9 +38,9 @@ DemoPage {
             }
 
             Connections {
-                target: utilityNetworkTrace.controller
-                function onIsAddingStartingPointEnabledChanged() {
-                    panelToggle.checked = utilityNetworkTrace.controller.isAddingStartingPointEnabled
+                target: utilityNetworkTrace
+                function onSelectingLocationChanged() {
+                    panelToggle.checked = utilityNetworkTrace.selectingLocation
                 }
             }
 

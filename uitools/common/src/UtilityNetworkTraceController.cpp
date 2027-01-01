@@ -230,9 +230,10 @@ namespace Esri::ArcGISRuntime::Toolkit
       overlays->removeOne(m_resultsGraphicsOverlay);
     }
 
-    setIsAddingStartingPointEnabled(false);
+    setSelectionMode(SelectionMode::None);
     invalidateTrace();
     m_geoView = geoView;
+    removeAllStartingPoints();
     removeAllBarriers();
     resetTraceConfigurations();
 
@@ -263,29 +264,43 @@ namespace Esri::ArcGISRuntime::Toolkit
     // identify symbols on mouse click
     connect(mapView, &MapViewToolkit::mouseClicked, this, [this, mapView](QMouseEvent& mouseEvent)
     {
-      if (isAddingStartingPointInProgress() || !isAddingStartingPointEnabled())
+      if (m_selectionMode == SelectionMode::None || isAddingStartingPointInProgress() || isAddingBarrierInProgress())
       {
         return;
       }
 
       const auto request = ++m_selectionRequest;
-      setStartingPointWarning({});
-      setIsAddingStartingPointInProgress(true);
-
-      const double tolerance = 10.0;
+      const bool addingBarrier = isAddingBarrierEnabled();
+      const double tolerance = addingBarrier ? 22.0 : 10.0;
       const bool returnPopups = false;
       const auto mapPoint = mapView->screenToLocation(mouseEvent.pos().x(), mouseEvent.pos().y());
+      if (addingBarrier)
+      {
+        setIsAddingBarrierInProgress(true);
+        setBarrierWarning({});
+      }
+      else
+      {
+        setIsAddingStartingPointInProgress(true);
+        setStartingPointWarning({});
+      }
+      if (request != m_selectionRequest)
+      {
+        return;
+      }
 
-      mapView->identifyLayersAsync(mouseEvent.position(), tolerance, returnPopups)
+      auto identify = addingBarrier ? mapView->identifyLayersAsync(mouseEvent.position(), tolerance, returnPopups, -1) :
+                                      mapView->identifyLayersAsync(mouseEvent.position(), tolerance, returnPopups);
+      identify
         .then(this,
               [this, request, mapPoint](const QList<IdentifyLayerResult*>& results)
       {
-        const auto result = processStartingPointCandidates(results, mapPoint, request);
+        const auto result = processSelectionCandidates(results, mapPoint, request);
         qDeleteAll(results);
 
         if (request == m_selectionRequest)
         {
-          finishStartingPointSelection(result);
+          finishSelection(result);
         }
       })
         .onFailed(this,
@@ -293,14 +308,14 @@ namespace Esri::ArcGISRuntime::Toolkit
       {
         if (request == m_selectionRequest)
         {
-          finishStartingPointSelection(SelectionResult::Failed);
+          finishSelection(SelectionResult::Failed);
         }
       })
         .onCanceled(this, [this, request]()
       {
         if (request == m_selectionRequest)
         {
-          setIsAddingStartingPointEnabled(false);
+          setSelectionMode(SelectionMode::None);
         }
       });
     });
@@ -335,9 +350,10 @@ namespace Esri::ArcGISRuntime::Toolkit
       disconnect(m_selectedUtilityNetwork, nullptr, this, nullptr);
     }
 
-    setIsAddingStartingPointEnabled(false);
+    setSelectionMode(SelectionMode::None);
     invalidateTrace();
     m_selectedUtilityNetwork = selectedUtilityNetwork;
+    removeAllStartingPoints();
     removeAllBarriers();
 
     emit selectedUtilityNetworkChanged(m_selectedUtilityNetwork);
@@ -529,24 +545,86 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   bool UtilityNetworkTraceController::isAddingStartingPointEnabled() const
   {
-    return m_isAddingStartingPointEnabled;
+    return m_selectionMode == SelectionMode::StartingPoint;
   }
 
-  void UtilityNetworkTraceController::setIsAddingStartingPointEnabled(const bool isAddingStartingPointEnabled)
+  void UtilityNetworkTraceController::setIsAddingStartingPointEnabled(bool enabled)
   {
-    if (m_isAddingStartingPointEnabled == isAddingStartingPointEnabled)
+    if (isAddingStartingPointEnabled() == enabled)
     {
       return;
     }
+    setSelectionMode(enabled ? SelectionMode::StartingPoint : SelectionMode::None);
+  }
 
-    m_isAddingStartingPointEnabled = isAddingStartingPointEnabled;
-    if (!isAddingStartingPointEnabled)
+  bool UtilityNetworkTraceController::isAddingBarrierEnabled() const
+  {
+    return m_selectionMode == SelectionMode::Barrier;
+  }
+
+  void UtilityNetworkTraceController::setIsAddingBarrierEnabled(bool enabled)
+  {
+    if (isAddingBarrierEnabled() == enabled)
     {
-      ++m_selectionRequest;
+      return;
+    }
+    setSelectionMode(enabled ? SelectionMode::Barrier : SelectionMode::None);
+  }
+
+  void UtilityNetworkTraceController::setSelectionMode(SelectionMode mode)
+  {
+    if (m_selectionMode == mode)
+    {
+      return;
+    }
+    const auto previous = m_selectionMode;
+    m_selectionMode = mode;
+    ++m_selectionRequest;
+    if (previous == SelectionMode::StartingPoint)
+    {
       setStartingPointWarning({});
       setIsAddingStartingPointInProgress(false);
+      emit isAddingStartingPointEnabledChanged();
     }
-    emit isAddingStartingPointEnabledChanged();
+    if (previous == SelectionMode::Barrier)
+    {
+      setBarrierWarning({});
+      setIsAddingBarrierInProgress(false);
+      emit isAddingBarrierEnabledChanged();
+    }
+    if (mode == SelectionMode::StartingPoint)
+    {
+      emit isAddingStartingPointEnabledChanged();
+    }
+    if (mode == SelectionMode::Barrier)
+    {
+      emit isAddingBarrierEnabledChanged();
+    }
+  }
+
+  bool UtilityNetworkTraceController::isAddingBarrierInProgress() const
+  {
+    return m_isAddingBarrierInProgress;
+  }
+
+  void UtilityNetworkTraceController::setIsAddingBarrierInProgress(bool inProgress)
+  {
+    if (m_isAddingBarrierInProgress == inProgress)
+    {
+      return;
+    }
+    m_isAddingBarrierInProgress = inProgress;
+    emit isAddingBarrierInProgressChanged();
+  }
+
+  void UtilityNetworkTraceController::setBarrierWarning(const QString& warning)
+  {
+    if (m_barrierWarning == warning)
+    {
+      return;
+    }
+    m_barrierWarning = warning;
+    emit barrierWarningChanged();
   }
 
   bool UtilityNetworkTraceController::isAddingStartingPointInProgress() const
@@ -676,6 +754,9 @@ namespace Esri::ArcGISRuntime::Toolkit
     }
 
     m_utilityTraceParameters = new UtilityTraceParameters(m_selectedTraceConfiguration, m_startingPoints.model->utilityElements(), this);
+    const auto* barrierModel = static_cast<const UtilityNetworkTraceBarriersModel*>(m_barriers.model);
+    m_utilityTraceParameters->setBarriers(barrierModel->barriers());
+    m_utilityTraceParameters->setFilterBarriers(barrierModel->filterBarriers());
 
     // Async UtilityNetwork::trace
     m_selectedUtilityNetwork->traceAsync(m_utilityTraceParameters)
@@ -708,6 +789,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   void UtilityNetworkTraceController::refresh()
   {
+    setSelectionMode(SelectionMode::None);
     invalidateTrace();
     delete m_selectedUtilityNetwork;
     m_selectedUtilityNetwork = nullptr;
@@ -716,7 +798,6 @@ namespace Esri::ArcGISRuntime::Toolkit
     removeAllBarriers();
     m_functionResults->clear();
     m_resultsGraphicsOverlay->graphics()->clear();
-    setIsAddingStartingPointEnabled(false);
     m_isInsufficientStartingPoints = true;
     m_isAboveMinimumStartingPoint = false;
     setIsResetResultsEnabled(false);
@@ -739,8 +820,9 @@ namespace Esri::ArcGISRuntime::Toolkit
     }
   }
 
-  UtilityNetworkTraceController::SelectionResult
-  UtilityNetworkTraceController::processStartingPointCandidates(const QList<IdentifyLayerResult*>& results, const Point& mapPoint, quint64 request)
+  UtilityNetworkTraceController::SelectionResult UtilityNetworkTraceController::processSelectionCandidates(const QList<IdentifyLayerResult*>& results,
+                                                                                                           const Point& mapPoint,
+                                                                                                           quint64 request)
   {
     auto result = SelectionResult::Empty;
     for (auto* layer : results)
@@ -755,37 +837,61 @@ namespace Esri::ArcGISRuntime::Toolkit
       }
       for (auto* geoElement : layer->geoElements())
       {
+        if (request != m_selectionRequest)
+        {
+          return result;
+        }
         auto* feature = dynamic_cast<ArcGISFeature*>(geoElement);
         if (!feature)
         {
           continue;
         }
-        result = std::max(result, addStartingPoint(feature, mapPoint));
+        if (isAddingStartingPointEnabled())
+        {
+          result = std::max(result, addStartingPoint(feature, mapPoint));
+          continue;
+        }
+        const auto candidate = addTraceLocation(m_barriers, feature, mapPoint);
+        result = std::max(result, candidate);
+        if (candidate == SelectionResult::Added)
+        {
+          emit barriersChanged();
+        }
       }
+      result = std::max(result, processSelectionCandidates(layer->sublayerResults(), mapPoint, request));
     }
     return result;
   }
 
-  void UtilityNetworkTraceController::finishStartingPointSelection(SelectionResult result)
+  void UtilityNetworkTraceController::finishSelection(SelectionResult result)
   {
+    const bool addingBarrier = isAddingBarrierEnabled();
+    QString warning;
     switch (result)
     {
       case SelectionResult::Empty:
-        setStartingPointWarning(tr("No starting point found. Select another location."));
+        warning = addingBarrier ? tr("No barrier found. Select another location.") : tr("No starting point found. Select another location.");
         break;
       case SelectionResult::Failed:
-        setStartingPointWarning(tr("Could not identify starting points. Try again."));
+        warning = addingBarrier ? tr("Could not identify barriers. Try again.") : tr("Could not identify starting points. Try again.");
         break;
       case SelectionResult::Invalid:
-        setStartingPointWarning(tr("This feature does not belong to the selected utility network."));
+        warning = tr("This feature does not belong to the selected utility network.");
         break;
       case SelectionResult::Duplicate:
-        setStartingPointWarning(tr("This starting point has already been added."));
+        warning = addingBarrier ? tr("This barrier has already been added.") : tr("This starting point has already been added.");
         break;
       case SelectionResult::Added:
-        setIsAddingStartingPointEnabled(false);
+        setSelectionMode(SelectionMode::None);
         return;
     }
+    if (addingBarrier)
+    {
+      setBarrierWarning(warning);
+      setIsAddingBarrierInProgress(false);
+      return;
+    }
+    setStartingPointWarning(warning);
     setIsAddingStartingPointInProgress(false);
   }
 
