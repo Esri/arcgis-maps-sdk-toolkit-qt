@@ -84,22 +84,39 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
 
   UtilityNetworkTraceStartingPointsModel::UtilityNetworkTraceStartingPointsModel(QObject* parent) :
+    UtilityNetworkTraceLocationsModel(parent)
+  {
+  }
+
+  UtilityNetworkTraceLocation* UtilityNetworkTraceStartingPointsModel::createLocation(UtilityElement* element,
+                                                                                      Graphic* graphic,
+                                                                                      Symbol* symbol,
+                                                                                      const Envelope& extent)
+  {
+    return new UtilityNetworkTraceStartingPoint(element, graphic, symbol, extent, this);
+  }
+
+  void UtilityNetworkTraceStartingPointsModel::addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint, ArcGISFeature* feature)
+  {
+    appendLocation(startingPoint, feature);
+  }
+
+  UtilityNetworkTraceLocationsModel::UtilityNetworkTraceLocationsModel(QObject* parent) :
     QAbstractListModel(parent)
   {
-    setupRoles();
   }
 
-  Qt::ItemFlags UtilityNetworkTraceStartingPointsModel::flags(const QModelIndex& index) const
+  UtilityNetworkTraceLocation* UtilityNetworkTraceLocationsModel::locationAt(int row) const
   {
-    return QAbstractListModel::flags(index);
+    return row >= 0 && row < rowCount() ? m_data.at(row).point : nullptr;
   }
 
-  int UtilityNetworkTraceStartingPointsModel::rowCount(const QModelIndex& /*parent*/) const
+  int UtilityNetworkTraceLocationsModel::rowCount(const QModelIndex& /*parent*/) const
   {
     return static_cast<int>(m_data.size());
   }
 
-  QVariant UtilityNetworkTraceStartingPointsModel::data(const QModelIndex& index, int role) const
+  QVariant UtilityNetworkTraceLocationsModel::data(const QModelIndex& index, int role) const
   {
     if (index.row() < 0 || index.row() >= rowCount())
     {
@@ -107,43 +124,40 @@ namespace Esri::ArcGISRuntime::Toolkit
     }
 
     const auto& row = m_data.at(index.row());
-    const auto* startingPoint = row.point;
+    const auto* location = row.point;
 
     switch (role)
     {
       case SourceNameRole:
-        return startingPoint->sourceName();
+        return location->sourceName();
       case GroupNameRole:
-        return startingPoint->groupName();
+        return location->groupName();
       case HasFractionAlongEdgeRole:
-        return startingPoint->hasFractionAlongEdge();
+        return location->hasFractionAlongEdge();
       case FractionAlongEdgeRole:
-        return startingPoint->fractionAlongEdge();
+        return location->fractionAlongEdge();
       case HasMultipleTerminalsRole:
-        return startingPoint->hasMultipleTerminals();
+        return location->hasMultipleTerminals();
       case MultipleTerminalNamesRole:
-        return startingPoint->multipleTerminalNames();
+        return location->multipleTerminalNames();
       case SelectedTerminalIndexRole:
-        return startingPoint->selectedTerminalIndex();
+        return location->selectedTerminalIndex();
       case FeatureSwatchRole:
         return row.swatch;
       case AssetPopupRole:
         return QVariant::fromValue(row.popup);
       default:
-        qDebug() << "Incorrect UtilityNetworkTraceStartingPointsModel data.";
+        return {};
     }
-
-    return {};
   }
 
-  bool UtilityNetworkTraceStartingPointsModel::setData(const QModelIndex& index, const QVariant& value, int role)
+  bool UtilityNetworkTraceLocationsModel::setData(const QModelIndex& index, const QVariant& value, int role)
   {
-    if (index.row() < 0 || index.row() >= rowCount())
+    auto* location = locationAt(index.row());
+    if (!location)
     {
       return false;
     }
-
-    auto* startingPoint = m_data.at(index.row()).point;
 
     switch (role)
     {
@@ -151,30 +165,30 @@ namespace Esri::ArcGISRuntime::Toolkit
       {
         bool success = false;
         const double fraction = value.toDouble(&success);
-        if (!success || !std::isfinite(fraction) || fraction < 0.0 || fraction > 1.0 || !startingPoint->hasFractionAlongEdge())
+        if (!success || !std::isfinite(fraction) || fraction < 0.0 || fraction > 1.0 || !location->hasFractionAlongEdge())
         {
           return false;
         }
-        if (qFuzzyIsNull(startingPoint->fractionAlongEdge() - fraction))
+        if (qFuzzyIsNull(location->fractionAlongEdge() - fraction))
         {
           return true;
         }
-        startingPoint->setFractionAlongEdge(fraction);
+        location->setFractionAlongEdge(fraction);
         break;
       }
       case SelectedTerminalIndexRole:
       {
         bool success = false;
         const int terminalIndex = value.toInt(&success);
-        if (!success || terminalIndex < 0 || terminalIndex >= startingPoint->multipleTerminalNames().size())
+        if (!success || terminalIndex < 0 || terminalIndex >= location->multipleTerminalNames().size())
         {
           return false;
         }
-        if (terminalIndex == startingPoint->selectedTerminalIndex())
+        if (terminalIndex == location->selectedTerminalIndex())
         {
           return true;
         }
-        startingPoint->setSelectedTerminalNameByIndex(terminalIndex);
+        location->setSelectedTerminalNameByIndex(terminalIndex);
         break;
       }
       default:
@@ -184,18 +198,29 @@ namespace Esri::ArcGISRuntime::Toolkit
     return true;
   }
 
-  void UtilityNetworkTraceStartingPointsModel::addStartingPoint(UtilityNetworkTraceStartingPoint* startingPoint, ArcGISFeature* feature)
+  void UtilityNetworkTraceLocationsModel::addLocation(UtilityElement* element,
+                                                      Graphic* graphic,
+                                                      Symbol* symbol,
+                                                      const Envelope& extent,
+                                                      ArcGISFeature* feature)
   {
-    auto* popup = feature ? new Popup(feature, startingPoint) : nullptr;
+    auto* location = createLocation(element, graphic, symbol, extent);
+    element->setParent(location);
+    appendLocation(location, feature);
+  }
+
+  void UtilityNetworkTraceLocationsModel::appendLocation(UtilityNetworkTraceLocation* location, ArcGISFeature* feature)
+  {
+    auto* popup = feature ? new Popup(feature, location) : nullptr;
     const int count = static_cast<int>(m_data.size());
     beginInsertRows(QModelIndex(), count, count);
 
-    m_data.push_back({startingPoint, popup, {}});
+    m_data.push_back({location, popup, {}});
     const QPersistentModelIndex pointIndex(index(count));
 
     endInsertRows();
 
-    auto* symbol = startingPoint->featureSymbol();
+    auto* symbol = location->featureSymbol();
     if (!symbol)
     {
       return;
@@ -225,18 +250,18 @@ namespace Esri::ArcGISRuntime::Toolkit
     });
   }
 
-  QList<Esri::ArcGISRuntime::UtilityElement*> UtilityNetworkTraceStartingPointsModel::utilityElements() const
+  QList<Esri::ArcGISRuntime::UtilityElement*> UtilityNetworkTraceLocationsModel::utilityElements() const
   {
-    QList<UtilityElement*> utilityElementsForStartingPoints;
+    QList<UtilityElement*> elements;
     for (const auto& row : m_data)
     {
-      utilityElementsForStartingPoints.append(row.point->utilityElement());
+      elements.append(row.point->utilityElement());
     }
 
-    return utilityElementsForStartingPoints;
+    return elements;
   }
 
-  void UtilityNetworkTraceStartingPointsModel::clear()
+  void UtilityNetworkTraceLocationsModel::clear()
   {
     beginResetModel();
     for (const auto& row : std::as_const(m_data))
@@ -250,9 +275,9 @@ namespace Esri::ArcGISRuntime::Toolkit
     endResetModel();
   }
 
-  bool UtilityNetworkTraceStartingPointsModel::doesItemAlreadyExist(UtilityElement* utilityElement) const
+  bool UtilityNetworkTraceLocationsModel::doesItemAlreadyExist(UtilityElement* utilityElement) const
   {
-    return std::any_of(m_data.cbegin(), m_data.cend(), [utilityElement](const StartingPointRow& row)
+    return std::any_of(m_data.cbegin(), m_data.cend(), [utilityElement](const TraceLocationRow& row)
     {
       const auto* existing = row.point->utilityElement();
       return existing->objectId() == utilityElement->objectId() &&
@@ -260,7 +285,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     });
   }
 
-  void UtilityNetworkTraceStartingPointsModel::removeAt(int index)
+  void UtilityNetworkTraceLocationsModel::removeAt(int index)
   {
     beginRemoveRows(QModelIndex(), index, index);
     auto* point = m_data.takeAt(index).point;
@@ -271,31 +296,26 @@ namespace Esri::ArcGISRuntime::Toolkit
     endRemoveRows();
   }
 
-  Esri::ArcGISRuntime::Point UtilityNetworkTraceStartingPointsModel::pointAt(int index)
+  Esri::ArcGISRuntime::Point UtilityNetworkTraceLocationsModel::pointAt(int index)
   {
     return m_data.at(index).point->extent().center();
   }
 
-  int UtilityNetworkTraceStartingPointsModel::size() const
+  int UtilityNetworkTraceLocationsModel::size() const
   {
     return rowCount();
   }
 
-  QHash<int, QByteArray> UtilityNetworkTraceStartingPointsModel::roleNames() const
+  QHash<int, QByteArray> UtilityNetworkTraceLocationsModel::roleNames() const
   {
-    return m_roles;
-  }
-
-  void UtilityNetworkTraceStartingPointsModel::setupRoles()
-  {
-    m_roles[SourceNameRole] = "sourceName";
-    m_roles[GroupNameRole] = "groupName";
-    m_roles[HasFractionAlongEdgeRole] = "hasFractionAlongEdge";
-    m_roles[FractionAlongEdgeRole] = "fractionAlongEdge";
-    m_roles[HasMultipleTerminalsRole] = "hasMultipleTerminals";
-    m_roles[MultipleTerminalNamesRole] = "multipleTerminalNames";
-    m_roles[SelectedTerminalIndexRole] = "selectedTerminalIndex";
-    m_roles[FeatureSwatchRole] = "featureSwatch";
-    m_roles[AssetPopupRole] = "assetPopup";
+    return {{SourceNameRole, "sourceName"},
+            {GroupNameRole, "groupName"},
+            {HasFractionAlongEdgeRole, "hasFractionAlongEdge"},
+            {FractionAlongEdgeRole, "fractionAlongEdge"},
+            {HasMultipleTerminalsRole, "hasMultipleTerminals"},
+            {MultipleTerminalNamesRole, "multipleTerminalNames"},
+            {SelectedTerminalIndexRole, "selectedTerminalIndex"},
+            {FeatureSwatchRole, "featureSwatch"},
+            {AssetPopupRole, "assetPopup"}};
   }
 } // namespace Esri::ArcGISRuntime::Toolkit

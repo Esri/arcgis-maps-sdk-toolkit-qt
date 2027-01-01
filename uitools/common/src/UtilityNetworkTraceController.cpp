@@ -168,10 +168,10 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
   UtilityNetworkTraceController::UtilityNetworkTraceController(QObject* parent) :
     ArcGISAuthenticationChallengeHandler(parent),
-    m_startingPointsGraphicsOverlay(new GraphicsOverlay(this)),
-    m_startingPoints(new UtilityNetworkTraceStartingPointsModel(this)),
+    m_startingPoints(new UtilityNetworkTraceStartingPointsModel(this),
+                     new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Cross, QColor(Qt::green), 20.0F, this),
+                     this),
     m_functionResults(new UtilityNetworkFunctionTraceResultsModel(this)),
-    m_startingPointSymbol(new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Cross, QColor(Qt::green), 20.0F, this)),
     m_resultsGraphicsOverlay(new GraphicsOverlay(this)),
     m_resultPointSymbol(new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Circle, QColor(0, 0, 255, 126), 20, this)),
     m_resultLineSymbol(new SimpleLineSymbol(SimpleLineSymbolStyle::Dot, QColor(0, 0, 255, 126), 5, this)),
@@ -248,7 +248,7 @@ namespace Esri::ArcGISRuntime::Toolkit
         }
       });
 
-      mapView->graphicsOverlays()->append(m_startingPointsGraphicsOverlay);
+      mapView->graphicsOverlays()->append(m_startingPoints.overlay);
       mapView->graphicsOverlays()->append(m_resultsGraphicsOverlay);
 
       // identify symbols on mouse click
@@ -355,7 +355,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   QAbstractItemModel* UtilityNetworkTraceController::startingPoints() const
   {
-    return m_startingPoints;
+    return m_startingPoints.model;
   }
 
   QAbstractItemModel* UtilityNetworkTraceController::functionResults() const
@@ -574,17 +574,17 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   Symbol* UtilityNetworkTraceController::startingPointSymbol() const
   {
-    return m_startingPointSymbol;
+    return m_startingPoints.marker;
   }
 
   void UtilityNetworkTraceController::setStartingPointSymbol(Symbol* startingPointSymbol)
   {
-    if (m_startingPointSymbol == startingPointSymbol)
+    if (m_startingPoints.marker == startingPointSymbol)
     {
       return;
     }
 
-    m_startingPointSymbol = startingPointSymbol;
+    m_startingPoints.marker = startingPointSymbol;
     emit startingPointSymbolChanged();
   }
 
@@ -653,7 +653,7 @@ namespace Esri::ArcGISRuntime::Toolkit
       m_utilityTraceParameters = nullptr;
     }
 
-    m_utilityTraceParameters = new UtilityTraceParameters(m_selectedTraceConfiguration, m_startingPoints->utilityElements(), this);
+    m_utilityTraceParameters = new UtilityTraceParameters(m_selectedTraceConfiguration, m_startingPoints.model->utilityElements(), this);
 
     // Async UtilityNetwork::trace
     m_selectedUtilityNetwork->traceAsync(m_utilityTraceParameters)
@@ -690,9 +690,8 @@ namespace Esri::ArcGISRuntime::Toolkit
     delete m_selectedUtilityNetwork;
     m_selectedUtilityNetwork = nullptr;
     resetTraceConfigurations();
-    m_startingPoints->clear();
+    m_startingPoints.clear();
     m_functionResults->clear();
-    m_startingPointsGraphicsOverlay->graphics()->clear();
     m_resultsGraphicsOverlay->graphics()->clear();
     setIsAddingStartingPointEnabled(false);
     m_isInsufficientStartingPoints = true;
@@ -743,7 +742,19 @@ namespace Esri::ArcGISRuntime::Toolkit
   UtilityNetworkTraceController::SelectionResult UtilityNetworkTraceController::addStartingPoint(ArcGISFeature* identifiedFeature,
                                                                                                  const Point& mapPoint)
   {
-    if (!m_selectedUtilityNetwork)
+    const auto result = addTraceLocation(m_startingPoints, identifiedFeature, mapPoint);
+    if (result == SelectionResult::Added)
+    {
+      emit startingPointsChanged();
+    }
+    return result;
+  }
+
+  UtilityNetworkTraceController::SelectionResult UtilityNetworkTraceController::addTraceLocation(const TraceLocations& locations,
+                                                                                                 ArcGISFeature* identifiedFeature,
+                                                                                                 const Point& mapPoint)
+  {
+    if (!m_selectedUtilityNetwork || !identifiedFeature)
     {
       return SelectionResult::Failed;
     }
@@ -757,10 +768,7 @@ namespace Esri::ArcGISRuntime::Toolkit
       return SelectionResult::Invalid;
     }
 
-    const auto startingPointAlreadyExists = m_startingPoints->doesItemAlreadyExist(utilityElement);
-
-    // skip if starting point already exists for the selected utility element
-    if (!startingPointAlreadyExists)
+    if (!locations.model->doesItemAlreadyExist(utilityElement))
     {
       if (utilityElement->networkSource()->sourceType() == UtilityNetworkSourceType::Edge && geometry.geometryType() == GeometryType::Polyline)
       {
@@ -793,43 +801,76 @@ namespace Esri::ArcGISRuntime::Toolkit
         if (terminals.size() > 1)
         {
           // The user can select between multiple terminals, but by default the first one is selected
-          utilityElement->setTerminal(utilityElement->assetType()->terminalConfiguration()->terminals().at(0));
+          utilityElement->setTerminal(terminals.first());
         }
       }
 
       auto* graphic = new Graphic(geometry, utilityElement);
       graphic->attributes()->insertAttribute("GlobalId", utilityElement->globalId());
-      graphic->setSymbol(m_startingPointSymbol);
+      graphic->setSymbol(locations.marker);
       auto* featureTable = identifiedFeature->featureTable();
       auto* featureLayer = featureTable ? dynamic_cast<FeatureLayer*>(featureTable->layer()) : nullptr;
       auto* renderer = featureLayer ? featureLayer->renderer() : nullptr;
       auto* symbol = renderer ? renderer->symbol(identifiedFeature) : nullptr;
 
-      m_startingPointsGraphicsOverlay->graphics()->append(graphic);
+      locations.overlay->graphics()->append(graphic);
       const auto extent = !symbol && featureLayer ? featureLayer->fullExtent() : graphic->geometry().extent();
-      auto* startingPoint = new UtilityNetworkTraceStartingPoint(utilityElement, graphic, symbol, extent, m_startingPoints);
-      utilityElement->setParent(startingPoint);
-      m_startingPoints->addStartingPoint(startingPoint, identifiedFeature);
-      emit startingPointsChanged();
+      locations.model->addLocation(utilityElement, graphic, symbol, extent, identifiedFeature);
       return SelectionResult::Added;
     }
     utilityElement->deleteLater();
     return SelectionResult::Duplicate;
   }
 
+  UtilityNetworkTraceController::TraceLocations::TraceLocations(UtilityNetworkTraceLocationsModel* locationsModel,
+                                                                Symbol* markerSymbol,
+                                                                QObject* parent) :
+    model(locationsModel),
+    overlay(new GraphicsOverlay(parent)),
+    marker(markerSymbol)
+  {
+  }
+
+  bool UtilityNetworkTraceController::TraceLocations::removeAt(int index)
+  {
+    if (index < 0 || index >= model->size())
+    {
+      return false;
+    }
+    model->removeAt(index);
+    overlay->graphics()->removeAt(index);
+    return true;
+  }
+
+  void UtilityNetworkTraceController::TraceLocations::clear()
+  {
+    overlay->graphics()->clear();
+    model->clear();
+  }
+
   void UtilityNetworkTraceController::removeStartingPoint(int index)
   {
-    m_startingPoints->removeAt(index);
-    m_startingPointsGraphicsOverlay->graphics()->removeAt(index);
-    emit startingPointsChanged();
+    if (m_startingPoints.removeAt(index))
+    {
+      emit startingPointsChanged();
+    }
   }
 
   void UtilityNetworkTraceController::zoomToStartingPoint(int index)
   {
+    zoomToTraceLocation(m_startingPoints, index);
+  }
+
+  void UtilityNetworkTraceController::zoomToTraceLocation(const TraceLocations& locations, int index)
+  {
+    if (index < 0 || index >= locations.model->size())
+    {
+      return;
+    }
     if (auto* mapView = qobject_cast<MapViewToolkit*>(m_geoView))
     {
       const Viewpoint currVP = mapView->currentViewpoint(ViewpointType::CenterAndScale);
-      const Viewpoint newViewPoint(m_startingPoints->pointAt(index), currVP.targetScale());
+      const Viewpoint newViewPoint(locations.model->pointAt(index), currVP.targetScale());
       auto future = mapView->setViewpointAsync(newViewPoint, 1.0);
       Q_UNUSED(future)
     }
@@ -892,8 +933,7 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   void UtilityNetworkTraceController::removeAllStartingPoints()
   {
-    m_startingPointsGraphicsOverlay->graphics()->clear();
-    m_startingPoints->clear();
+    m_startingPoints.clear();
     emit startingPointsChanged();
   }
 
@@ -1240,8 +1280,8 @@ namespace Esri::ArcGISRuntime::Toolkit
         minimum = 2;
       }
 
-      setIsInsufficientStartingPoints(m_startingPoints->size() < minimum);
-      setIsAboveMinimumStartingPoint(m_startingPoints->size() > minimum);
+      setIsInsufficientStartingPoints(m_startingPoints.model->size() < minimum);
+      setIsAboveMinimumStartingPoint(m_startingPoints.model->size() > minimum);
     }
     else
     {

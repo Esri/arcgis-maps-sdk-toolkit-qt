@@ -56,7 +56,7 @@ namespace Esri::ArcGISRuntime
 
     class UtilityNetworkFunctionTraceResultsModel;
     class UtilityNetworkTraceStartingPoint;
-    class UtilityNetworkTraceStartingPointsModel;
+    class UtilityNetworkTraceLocationsModel;
 
     class UtilityNetworkTraceController : public Authentication::ArcGISAuthenticationChallengeHandler
     {
@@ -185,8 +185,6 @@ namespace Esri::ArcGISRuntime
       void handleArcGISAuthenticationChallenge(Authentication::ArcGISAuthenticationChallenge* challenge) override;
 
     private:
-      quint64 resetTraceConfigurations(bool loading = false);
-
       enum class SelectionResult
       {
         Empty,
@@ -195,6 +193,21 @@ namespace Esri::ArcGISRuntime
         Duplicate,
         Added
       };
+
+      struct TraceLocations
+      {
+        TraceLocations(UtilityNetworkTraceLocationsModel* locationsModel, Symbol* markerSymbol, QObject* parent);
+        bool removeAt(int index);
+        void clear();
+
+        UtilityNetworkTraceLocationsModel* model;
+        GraphicsOverlay* overlay;
+        Symbol* marker;
+      };
+
+      quint64 resetTraceConfigurations(bool loading = false);
+      void zoomToTraceLocation(const TraceLocations& locations, int index);
+      SelectionResult addTraceLocation(const TraceLocations& locations, ArcGISFeature* identifiedFeature, const Point& mapPoint);
       SelectionResult addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint);
       void finishStartingPointSelection(SelectionResult result);
       void setStartingPointWarning(const QString& warning);
@@ -206,12 +219,11 @@ namespace Esri::ArcGISRuntime
       void appendTraceGeometry(const Geometry& geometry, Symbol* symbol);
 
       QObject* m_geoView = nullptr;
-      GraphicsOverlay* m_startingPointsGraphicsOverlay = nullptr;
+      TraceLocations m_startingPoints;
       UtilityNetwork* m_selectedUtilityNetwork = nullptr;
       QStringList m_traceConfigurationNames;
       QList<UtilityNamedTraceConfiguration*> m_traceConfigurations;
       UtilityNamedTraceConfiguration* m_selectedTraceConfiguration = nullptr;
-      UtilityNetworkTraceStartingPointsModel* m_startingPoints;
       UtilityNetworkFunctionTraceResultsModel* m_functionResults;
       UtilityTraceResultListModel* m_traceResults = nullptr;
       bool m_isTraceInProgress = false;
@@ -222,7 +234,6 @@ namespace Esri::ArcGISRuntime
       QStringList m_traceWarnings;
       bool m_isAddingStartingPointEnabled = false; // if so, user can select points on the map to become starting points
       bool m_isAddingStartingPointInProgress = false; // if so, it's processing selected points on the map to be starting points
-      Symbol* m_startingPointSymbol;
       quint64 m_selectionRequest = 0;
       quint64 m_traceRequest = 0;
       quint64 m_configurationRequest = 0;

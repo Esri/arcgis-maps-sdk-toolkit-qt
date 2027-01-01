@@ -53,6 +53,7 @@ set(ESRI_ARCGISRUNTIME_TOOLKIT_COMMON_SOURCES
     ../common/src/TimeSliderController.cpp
     ../common/src/UtilityNetworkFunctionTraceResult.cpp
     ../common/src/UtilityNetworkFunctionTraceResultsModel.cpp
+    ../common/src/UtilityNetworkTraceBarriersModel.cpp
     ../common/src/UtilityNetworkTraceController.cpp
     ../common/src/UtilityNetworkTraceStartingPoint.cpp
     ../common/src/UtilityNetworkTraceStartingPointsModel.cpp
@@ -107,7 +108,11 @@ set(ESRI_ARCGISRUNTIME_TOOLKIT_COMMON_HEADERS
     ../common/src/TimeSliderController.h
     ../common/src/UtilityNetworkFunctionTraceResult.h
     ../common/src/UtilityNetworkFunctionTraceResultsModel.h
+    ../common/src/UtilityNetworkTraceBarrier.h
+    ../common/src/UtilityNetworkTraceBarriersModel.h
     ../common/src/UtilityNetworkTraceController.h
+    ../common/src/UtilityNetworkTraceLocation.h
+    ../common/src/UtilityNetworkTraceLocationsModel.h
     ../common/src/UtilityNetworkTraceStartingPoint.h
     ../common/src/UtilityNetworkTraceStartingPointsModel.h
     ../common/src/ArcGISAuthenticationChallengeRelay.h

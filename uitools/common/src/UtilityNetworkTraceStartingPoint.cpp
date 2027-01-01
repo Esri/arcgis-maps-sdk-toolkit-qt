@@ -41,9 +41,13 @@ namespace Esri::ArcGISRuntime::Toolkit
    */
 
   UtilityNetworkTraceStartingPoint::UtilityNetworkTraceStartingPoint(QObject* parent) :
+    UtilityNetworkTraceLocation(parent)
+  {
+  }
+
+  UtilityNetworkTraceLocation::UtilityNetworkTraceLocation(QObject* parent) :
     QObject(parent)
   {
-    //
   }
 
   UtilityNetworkTraceStartingPoint::UtilityNetworkTraceStartingPoint(UtilityElement* utilityElement,
@@ -51,6 +55,15 @@ namespace Esri::ArcGISRuntime::Toolkit
                                                                      Symbol* featureSymbol,
                                                                      Envelope extent,
                                                                      QObject* parent) :
+    UtilityNetworkTraceLocation(utilityElement, selectionGraphic, featureSymbol, std::move(extent), parent)
+  {
+  }
+
+  UtilityNetworkTraceLocation::UtilityNetworkTraceLocation(UtilityElement* utilityElement,
+                                                           Graphic* selectionGraphic,
+                                                           Symbol* featureSymbol,
+                                                           Envelope extent,
+                                                           QObject* parent) :
     QObject(parent),
     m_utilityElement(utilityElement),
     m_selectionGraphic(selectionGraphic),
@@ -83,7 +96,7 @@ namespace Esri::ArcGISRuntime::Toolkit
       const auto polyline = static_cast<Polyline>(m_selectionGraphic->geometry());
       m_selectionGraphic->setGeometry(GeometryEngine::createPointAlong(polyline, GeometryEngine::length(polyline) * fractionAlongEdge()));
 
-      connect(this, &UtilityNetworkTraceStartingPoint::fractionAlongEdgeChanged, this, [this, polyline](double newValue, double /*oldValue*/)
+      connect(this, &UtilityNetworkTraceLocation::fractionAlongEdgeChanged, this, [this, polyline](double newValue, double /*oldValue*/)
       {
         m_selectionGraphic->setGeometry(GeometryEngine::createPointAlong(polyline, GeometryEngine::length(polyline) * fractionAlongEdge()));
         m_utilityElement->setFractionAlongEdge(newValue);
@@ -93,32 +106,32 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   UtilityNetworkTraceStartingPoint::~UtilityNetworkTraceStartingPoint() = default;
 
-  Graphic* UtilityNetworkTraceStartingPoint::selectionGraphic() const
+  Graphic* UtilityNetworkTraceLocation::selectionGraphic() const
   {
     return m_selectionGraphic;
   }
 
-  UtilityElement* UtilityNetworkTraceStartingPoint::utilityElement() const
+  UtilityElement* UtilityNetworkTraceLocation::utilityElement() const
   {
     return m_utilityElement;
   }
 
-  Symbol* UtilityNetworkTraceStartingPoint::featureSymbol() const
+  Symbol* UtilityNetworkTraceLocation::featureSymbol() const
   {
     return m_featureSymbol;
   }
 
-  bool UtilityNetworkTraceStartingPoint::hasMultipleTerminals() const
+  bool UtilityNetworkTraceLocation::hasMultipleTerminals() const
   {
     return m_hasMultipleTerminals;
   }
 
-  QStringList UtilityNetworkTraceStartingPoint::multipleTerminalNames() const
+  QStringList UtilityNetworkTraceLocation::multipleTerminalNames() const
   {
     return m_multipleTerminalNames;
   }
 
-  void UtilityNetworkTraceStartingPoint::setMultipleTerminalNames(const QStringList& multipleTerminalNames)
+  void UtilityNetworkTraceLocation::setMultipleTerminalNames(const QStringList& multipleTerminalNames)
   {
     if (m_multipleTerminalNames == multipleTerminalNames)
     {
@@ -129,12 +142,12 @@ namespace Esri::ArcGISRuntime::Toolkit
     emit multipleTerminalNamesChanged();
   }
 
-  int UtilityNetworkTraceStartingPoint::selectedTerminalIndex() const
+  int UtilityNetworkTraceLocation::selectedTerminalIndex() const
   {
     return m_selectedTerminalIndex;
   }
 
-  void UtilityNetworkTraceStartingPoint::setSelectedTerminalNameByIndex(int index)
+  void UtilityNetworkTraceLocation::setSelectedTerminalNameByIndex(int index)
   {
     if (index >= 0 && index < m_multipleTerminals.size())
     {
@@ -143,17 +156,17 @@ namespace Esri::ArcGISRuntime::Toolkit
     }
   }
 
-  bool UtilityNetworkTraceStartingPoint::hasFractionAlongEdge() const
+  bool UtilityNetworkTraceLocation::hasFractionAlongEdge() const
   {
     return m_hasFractionAlongEdge;
   }
 
-  double UtilityNetworkTraceStartingPoint::fractionAlongEdge() const
+  double UtilityNetworkTraceLocation::fractionAlongEdge() const
   {
     return m_fractionAlongEdge;
   }
 
-  void UtilityNetworkTraceStartingPoint::setFractionAlongEdge(double fractionAlongEdge)
+  void UtilityNetworkTraceLocation::setFractionAlongEdge(double fractionAlongEdge)
   {
     if (qFuzzyIsNull(m_fractionAlongEdge - fractionAlongEdge))
     {
@@ -165,17 +178,17 @@ namespace Esri::ArcGISRuntime::Toolkit
     emit fractionAlongEdgeChanged(m_fractionAlongEdge, oldValue);
   }
 
-  Envelope UtilityNetworkTraceStartingPoint::extent() const
+  Envelope UtilityNetworkTraceLocation::extent() const
   {
     return m_extent;
   }
 
-  QString UtilityNetworkTraceStartingPoint::groupName() const
+  QString UtilityNetworkTraceLocation::groupName() const
   {
     return utilityElement()->assetGroup()->name();
   }
 
-  QString UtilityNetworkTraceStartingPoint::sourceName() const
+  QString UtilityNetworkTraceLocation::sourceName() const
   {
     return utilityElement()->networkSource()->name();
   }
