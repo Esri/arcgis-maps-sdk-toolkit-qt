@@ -296,6 +296,12 @@ namespace Esri::ArcGISRuntime::Toolkit
     endRemoveRows();
   }
 
+  Esri::ArcGISRuntime::Graphic* UtilityNetworkTraceLocationsModel::selectionGraphicAt(int index) const
+  {
+    const auto* location = locationAt(index);
+    return location ? location->selectionGraphic() : nullptr;
+  }
+
   Esri::ArcGISRuntime::Point UtilityNetworkTraceLocationsModel::pointAt(int index)
   {
     return m_data.at(index).point->extent().center();

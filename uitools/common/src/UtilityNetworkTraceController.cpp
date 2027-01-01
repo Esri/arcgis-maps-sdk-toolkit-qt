@@ -837,8 +837,11 @@ namespace Esri::ArcGISRuntime::Toolkit
     {
       return false;
     }
+    if (auto* graphic = model->selectionGraphicAt(index))
+    {
+      overlay->graphics()->removeOne(graphic);
+    }
     model->removeAt(index);
-    overlay->graphics()->removeAt(index);
     return true;
   }
 

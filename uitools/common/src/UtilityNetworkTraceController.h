@@ -185,6 +185,7 @@ namespace Esri::ArcGISRuntime
       void handleArcGISAuthenticationChallenge(Authentication::ArcGISAuthenticationChallenge* challenge) override;
 
     private:
+      // Identify combines candidate results with std::max, so higher-priority outcomes must come last.
       enum class SelectionResult
       {
         Empty,
