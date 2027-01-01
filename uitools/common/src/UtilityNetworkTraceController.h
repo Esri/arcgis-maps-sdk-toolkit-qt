@@ -29,6 +29,7 @@
 #include "GenericListModel.h"
 #include "GeoViews.h"
 
+Q_MOC_INCLUDE("ArcGISFeature.h")
 Q_MOC_INCLUDE("UtilityNetwork.h")
 Q_MOC_INCLUDE("UtilityNetworkTraceStartingPoint.h")
 Q_MOC_INCLUDE("UtilityNamedTraceConfiguration.h")
@@ -40,6 +41,7 @@ namespace Esri::ArcGISRuntime
   class ArcGISFeature;
   class ErrorException;
   class GraphicsOverlay;
+  class IdentifyLayerResult;
   class SimpleFillSymbol;
   class SimpleLineSymbol;
   class SimpleMarkerSymbol;
@@ -80,6 +82,8 @@ namespace Esri::ArcGISRuntime
       Q_PROPERTY(QString startingPointWarning MEMBER m_startingPointWarning NOTIFY startingPointWarningChanged)
       Q_PROPERTY(Symbol* startingPointSymbol READ startingPointSymbol WRITE setStartingPointSymbol NOTIFY startingPointSymbolChanged)
       Q_PROPERTY(QAbstractItemModel* startingPoints READ startingPoints CONSTANT)
+      Q_PROPERTY(QAbstractItemModel* barriers READ barriers CONSTANT)
+      Q_PROPERTY(Symbol* barrierSymbol READ barrierSymbol WRITE setBarrierSymbol NOTIFY barrierSymbolChanged)
       Q_PROPERTY(QAbstractItemModel* functionResults READ functionResults CONSTANT)
       Q_PROPERTY(QStringList traceConfigurationNames READ traceConfigurationNames NOTIFY traceConfigurationNamesChanged)
       Q_PROPERTY(bool isInsufficientStartingPoints READ isInsufficientStartingPoints WRITE setIsInsufficientStartingPoints NOTIFY
@@ -100,6 +104,7 @@ namespace Esri::ArcGISRuntime
       void setSelectedUtilityNetwork(UtilityNetwork* selectedUtilityNetwork);
 
       QAbstractItemModel* startingPoints() const;
+      QAbstractItemModel* barriers() const;
 
       QAbstractItemModel* functionResults() const;
 
@@ -126,6 +131,8 @@ namespace Esri::ArcGISRuntime
 
       Symbol* startingPointSymbol() const;
       void setStartingPointSymbol(Symbol* startingPointSymbol);
+      Symbol* barrierSymbol() const;
+      void setBarrierSymbol(Symbol* barrierSymbol);
 
       bool isInsufficientStartingPoints() const;
       void setIsInsufficientStartingPoints(bool isInsufficientStartingPoints);
@@ -153,6 +160,13 @@ namespace Esri::ArcGISRuntime
 
       Q_INVOKABLE void removeAllStartingPoints();
 
+      Q_INVOKABLE void addBarrier(Esri::ArcGISRuntime::ArcGISFeature* feature,
+                                  const Esri::ArcGISRuntime::Point& mapPoint = Esri::ArcGISRuntime::Point(),
+                                  bool useAsFilterBarrier = false);
+      Q_INVOKABLE void removeBarrier(int index);
+      Q_INVOKABLE void removeAllBarriers();
+      Q_INVOKABLE void zoomToBarrier(int index);
+
       Q_INVOKABLE void setSelectedTraceConfigurationNameByIndex(int index);
 
       Q_INVOKABLE void resetTraceResults();
@@ -161,6 +175,8 @@ namespace Esri::ArcGISRuntime
       void geoViewChanged();
       void selectedUtilityNetworkChanged(Esri::ArcGISRuntime::UtilityNetwork* newValue);
       void startingPointsChanged();
+      void barriersChanged();
+      void barrierSymbolChanged();
       void traceConfigurationNamesChanged();
       void traceConfigurationsLoaded(const QString& errorMessage);
       void selectedTraceConfigurationChanged();
@@ -210,6 +226,7 @@ namespace Esri::ArcGISRuntime
       void zoomToTraceLocation(const TraceLocations& locations, int index);
       SelectionResult addTraceLocation(const TraceLocations& locations, ArcGISFeature* identifiedFeature, const Point& mapPoint);
       SelectionResult addStartingPoint(ArcGISFeature* identifiedFeature, const Point& mapPoint);
+      SelectionResult processStartingPointCandidates(const QList<IdentifyLayerResult*>& results, const Point& mapPoint, quint64 request);
       void finishStartingPointSelection(SelectionResult result);
       void setStartingPointWarning(const QString& warning);
       void setupUtilityNetworks();
@@ -221,6 +238,9 @@ namespace Esri::ArcGISRuntime
 
       QObject* m_geoView = nullptr;
       TraceLocations m_startingPoints;
+      Symbol* m_defaultBarrierSymbol;
+      TraceLocations m_barriers;
+      QMetaObject::Connection m_barrierSymbolDestroyed;
       UtilityNetwork* m_selectedUtilityNetwork = nullptr;
       QStringList m_traceConfigurationNames;
       QList<UtilityNamedTraceConfiguration*> m_traceConfigurations;

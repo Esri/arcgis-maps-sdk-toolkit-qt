@@ -77,6 +77,7 @@
 #include "GeoViews.h"
 #include "UtilityNetworkFunctionTraceResult.h"
 #include "UtilityNetworkFunctionTraceResultsModel.h"
+#include "UtilityNetworkTraceBarriersModel.h"
 #include "UtilityNetworkTraceStartingPoint.h"
 #include "UtilityNetworkTraceStartingPointsModel.h"
 
@@ -171,6 +172,8 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_startingPoints(new UtilityNetworkTraceStartingPointsModel(this),
                      new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Cross, QColor(Qt::green), 20.0F, this),
                      this),
+    m_defaultBarrierSymbol(new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::X, QColor(Qt::red), 20.0F, this)),
+    m_barriers(new UtilityNetworkTraceBarriersModel(this), m_defaultBarrierSymbol, this),
     m_functionResults(new UtilityNetworkFunctionTraceResultsModel(this)),
     m_resultsGraphicsOverlay(new GraphicsOverlay(this)),
     m_resultPointSymbol(new SimpleMarkerSymbol(SimpleMarkerSymbolStyle::Circle, QColor(0, 0, 255, 126), 20, this)),
@@ -217,116 +220,102 @@ namespace Esri::ArcGISRuntime::Toolkit
     if (m_geoView)
     {
       disconnect(m_geoView, nullptr, this, nullptr);
+    }
 
-      if (qobject_cast<SceneViewToolkit*>(m_geoView) || qobject_cast<LocalSceneViewToolkit*>(m_geoView))
-      {
-        // scene does not have utility networks
-        return;
-      }
+    if (auto* oldView = qobject_cast<MapViewToolkit*>(m_geoView))
+    {
+      auto* overlays = oldView->graphicsOverlays();
+      overlays->removeOne(m_startingPoints.overlay);
+      overlays->removeOne(m_barriers.overlay);
+      overlays->removeOne(m_resultsGraphicsOverlay);
     }
 
     setIsAddingStartingPointEnabled(false);
     invalidateTrace();
     m_geoView = geoView;
+    removeAllBarriers();
     resetTraceConfigurations();
 
     // Important that this emit happens before the below connections,
     // as this emit will destroy the connections set up below.
     emit geoViewChanged();
 
-    if (auto* mapView = qobject_cast<MapViewToolkit*>(m_geoView))
+    auto* mapView = qobject_cast<MapViewToolkit*>(m_geoView);
+    if (!mapView)
     {
-      connect(this, &UtilityNetworkTraceController::selectedUtilityNetworkChanged, this, [this](UtilityNetwork* network)
-      {
-        if (network)
-        {
-          loadAsync();
-        }
-        else
-        {
-          refresh();
-        }
-      });
-
-      mapView->graphicsOverlays()->append(m_startingPoints.overlay);
-      mapView->graphicsOverlays()->append(m_resultsGraphicsOverlay);
-
-      // identify symbols on mouse click
-      connect(mapView, &MapViewToolkit::mouseClicked, this, [this, mapView](QMouseEvent& mouseEvent)
-      {
-        if (isAddingStartingPointInProgress() || !isAddingStartingPointEnabled())
-        {
-          return;
-        }
-
-        const auto request = ++m_selectionRequest;
-        setStartingPointWarning({});
-        setIsAddingStartingPointInProgress(true);
-
-        const double tolerance = 10.0;
-        const bool returnPopups = false;
-        const auto mapPoint = mapView->screenToLocation(mouseEvent.pos().x(), mouseEvent.pos().y());
-
-        mapView->identifyLayersAsync(mouseEvent.position(), tolerance, returnPopups)
-          .then(this,
-                [this, request, mapPoint](const QList<IdentifyLayerResult*>& results)
-        {
-          auto result = SelectionResult::Empty;
-          for (const auto& layer : results)
-          {
-            if (request != m_selectionRequest)
-            {
-              break;
-            }
-            if (!layer->error().isEmpty())
-            {
-              result = std::max(result, SelectionResult::Failed);
-            }
-            for (const auto& geoElement : layer->geoElements())
-            {
-              if (auto* feature = dynamic_cast<ArcGISFeature*>(geoElement))
-              {
-                result = std::max(result, addStartingPoint(feature, mapPoint));
-              }
-            }
-          }
-
-          qDeleteAll(results);
-
-          if (request == m_selectionRequest)
-          {
-            finishStartingPointSelection(result);
-          }
-        })
-          .onFailed(this,
-                    [this, request]()
-        {
-          if (request == m_selectionRequest)
-          {
-            finishStartingPointSelection(SelectionResult::Failed);
-          }
-        })
-          .onCanceled(this, [this, request]()
-        {
-          if (request == m_selectionRequest)
-          {
-            setIsAddingStartingPointEnabled(false);
-          }
-        });
-      });
-
-      connect(this, &UtilityNetworkTraceController::selectedTraceConfigurationChanged, this, [this]()
-      {
-        applyStartingPointWarnings();
-      });
-
-      connect(this, &UtilityNetworkTraceController::startingPointsChanged, this, [this]()
-      {
-        applyStartingPointWarnings();
-      });
-
-      setupUtilityNetworks();
+      return;
     }
+
+    connect(this, &UtilityNetworkTraceController::selectedUtilityNetworkChanged, this, [this](UtilityNetwork* network)
+    {
+      if (!network)
+      {
+        refresh();
+        return;
+      }
+      loadAsync();
+    });
+
+    mapView->graphicsOverlays()->append(m_startingPoints.overlay);
+    mapView->graphicsOverlays()->append(m_barriers.overlay);
+    mapView->graphicsOverlays()->append(m_resultsGraphicsOverlay);
+
+    // identify symbols on mouse click
+    connect(mapView, &MapViewToolkit::mouseClicked, this, [this, mapView](QMouseEvent& mouseEvent)
+    {
+      if (isAddingStartingPointInProgress() || !isAddingStartingPointEnabled())
+      {
+        return;
+      }
+
+      const auto request = ++m_selectionRequest;
+      setStartingPointWarning({});
+      setIsAddingStartingPointInProgress(true);
+
+      const double tolerance = 10.0;
+      const bool returnPopups = false;
+      const auto mapPoint = mapView->screenToLocation(mouseEvent.pos().x(), mouseEvent.pos().y());
+
+      mapView->identifyLayersAsync(mouseEvent.position(), tolerance, returnPopups)
+        .then(this,
+              [this, request, mapPoint](const QList<IdentifyLayerResult*>& results)
+      {
+        const auto result = processStartingPointCandidates(results, mapPoint, request);
+        qDeleteAll(results);
+
+        if (request == m_selectionRequest)
+        {
+          finishStartingPointSelection(result);
+        }
+      })
+        .onFailed(this,
+                  [this, request]()
+      {
+        if (request == m_selectionRequest)
+        {
+          finishStartingPointSelection(SelectionResult::Failed);
+        }
+      })
+        .onCanceled(this, [this, request]()
+      {
+        if (request == m_selectionRequest)
+        {
+          setIsAddingStartingPointEnabled(false);
+        }
+      });
+    });
+
+    connect(this, &UtilityNetworkTraceController::selectedTraceConfigurationChanged, this, [this]()
+    {
+      applyStartingPointWarnings();
+    });
+
+    connect(this, &UtilityNetworkTraceController::startingPointsChanged, this, [this]()
+    {
+      applyStartingPointWarnings();
+    });
+
+    setupUtilityNetworks();
   }
 
   UtilityNetwork* UtilityNetworkTraceController::selectedUtilityNetwork() const
@@ -349,6 +338,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     setIsAddingStartingPointEnabled(false);
     invalidateTrace();
     m_selectedUtilityNetwork = selectedUtilityNetwork;
+    removeAllBarriers();
 
     emit selectedUtilityNetworkChanged(m_selectedUtilityNetwork);
   }
@@ -356,6 +346,11 @@ namespace Esri::ArcGISRuntime::Toolkit
   QAbstractItemModel* UtilityNetworkTraceController::startingPoints() const
   {
     return m_startingPoints.model;
+  }
+
+  QAbstractItemModel* UtilityNetworkTraceController::barriers() const
+  {
+    return m_barriers.model;
   }
 
   QAbstractItemModel* UtilityNetworkTraceController::functionResults() const
@@ -421,14 +416,12 @@ namespace Esri::ArcGISRuntime::Toolkit
 
       for (auto* configuration : configurations)
       {
-        if (visibleTraceNames.isEmpty() || visibleTraceNames.contains(configuration->name(), Qt::CaseInsensitive))
-        {
-          m_traceConfigurations.append(configuration);
-        }
-        else
+        if (!visibleTraceNames.isEmpty() && !visibleTraceNames.contains(configuration->name(), Qt::CaseInsensitive))
         {
           configuration->deleteLater();
+          continue;
         }
+        m_traceConfigurations.append(configuration);
       }
       std::sort(m_traceConfigurations.begin(), m_traceConfigurations.end(), [](const auto* left, const auto* right)
       {
@@ -588,6 +581,35 @@ namespace Esri::ArcGISRuntime::Toolkit
     emit startingPointSymbolChanged();
   }
 
+  Symbol* UtilityNetworkTraceController::barrierSymbol() const
+  {
+    return m_barriers.marker;
+  }
+
+  void UtilityNetworkTraceController::setBarrierSymbol(Symbol* barrierSymbol)
+  {
+    auto* marker = barrierSymbol ? barrierSymbol : m_defaultBarrierSymbol;
+    if (marker == m_barriers.marker)
+    {
+      return;
+    }
+    disconnect(m_barrierSymbolDestroyed);
+    m_barriers.marker = marker;
+    if (marker != m_defaultBarrierSymbol)
+    {
+      m_barrierSymbolDestroyed = connect(marker, &QObject::destroyed, this, [this]()
+      {
+        setBarrierSymbol(nullptr);
+      });
+    }
+    auto* graphics = m_barriers.overlay->graphics();
+    for (int index = 0; index < graphics->rowCount(); ++index)
+    {
+      graphics->at(index)->setSymbol(marker);
+    }
+    emit barrierSymbolChanged();
+  }
+
   bool UtilityNetworkTraceController::isInsufficientStartingPoints() const
   {
     return m_isInsufficientStartingPoints;
@@ -691,6 +713,7 @@ namespace Esri::ArcGISRuntime::Toolkit
     m_selectedUtilityNetwork = nullptr;
     resetTraceConfigurations();
     m_startingPoints.clear();
+    removeAllBarriers();
     m_functionResults->clear();
     m_resultsGraphicsOverlay->graphics()->clear();
     setIsAddingStartingPointEnabled(false);
@@ -714,6 +737,33 @@ namespace Esri::ArcGISRuntime::Toolkit
       m_startingPointWarning = warning;
       emit startingPointWarningChanged();
     }
+  }
+
+  UtilityNetworkTraceController::SelectionResult
+  UtilityNetworkTraceController::processStartingPointCandidates(const QList<IdentifyLayerResult*>& results, const Point& mapPoint, quint64 request)
+  {
+    auto result = SelectionResult::Empty;
+    for (auto* layer : results)
+    {
+      if (request != m_selectionRequest)
+      {
+        return result;
+      }
+      if (!layer->error().isEmpty())
+      {
+        result = std::max(result, SelectionResult::Failed);
+      }
+      for (auto* geoElement : layer->geoElements())
+      {
+        auto* feature = dynamic_cast<ArcGISFeature*>(geoElement);
+        if (!feature)
+        {
+          continue;
+        }
+        result = std::max(result, addStartingPoint(feature, mapPoint));
+      }
+    }
+    return result;
   }
 
   void UtilityNetworkTraceController::finishStartingPointSelection(SelectionResult result)
@@ -750,6 +800,28 @@ namespace Esri::ArcGISRuntime::Toolkit
     return result;
   }
 
+  static Polyline positionOnEdge(Polyline polyline, const Point& mapPoint, UtilityElement* element)
+  {
+    if (polyline.hasZ())
+    {
+      polyline = geometry_cast<Polyline>(GeometryEngine::removeZ(polyline));
+    }
+    if (mapPoint.isEmpty())
+    {
+      return polyline;
+    }
+    if (mapPoint.spatialReference() != polyline.spatialReference())
+    {
+      polyline = geometry_cast<Polyline>(GeometryEngine::project(polyline, mapPoint.spatialReference()));
+    }
+    const double fraction = GeometryEngine::fractionAlong(polyline, mapPoint, -1);
+    if (!std::isnan(fraction))
+    {
+      element->setFractionAlongEdge(fraction);
+    }
+    return polyline;
+  }
+
   UtilityNetworkTraceController::SelectionResult UtilityNetworkTraceController::addTraceLocation(const TraceLocations& locations,
                                                                                                  ArcGISFeature* identifiedFeature,
                                                                                                  const Point& mapPoint)
@@ -768,58 +840,38 @@ namespace Esri::ArcGISRuntime::Toolkit
       return SelectionResult::Invalid;
     }
 
-    if (!locations.model->doesItemAlreadyExist(utilityElement))
+    if (locations.model->doesItemAlreadyExist(utilityElement))
     {
-      if (utilityElement->networkSource()->sourceType() == UtilityNetworkSourceType::Edge && geometry.geometryType() == GeometryType::Polyline)
-      {
-        auto polyline = geometry_cast<Polyline>(geometry);
-        if (polyline.hasZ())
-        {
-          // get the geometry of the identified feature as a polyline, and remove the z component
-          polyline = geometry_cast<Polyline>(GeometryEngine::removeZ(polyline));
-        }
-
-        if (mapPoint.spatialReference() != polyline.spatialReference())
-        {
-          polyline = geometry_cast<Polyline>(GeometryEngine::project(polyline, mapPoint.spatialReference()));
-        }
-
-        geometry = polyline;
-        // compute how far the clicked location is along the edge feature
-        const double fractionAlongEdge = GeometryEngine::fractionAlong(polyline, mapPoint, -1);
-        if (!std::isnan(fractionAlongEdge))
-        {
-          // set the fraction along edge
-          utilityElement->setFractionAlongEdge(fractionAlongEdge);
-        }
-      }
-      else if (utilityElement->networkSource()->sourceType() == UtilityNetworkSourceType::Junction &&
-               utilityElement->assetType()->terminalConfiguration() != nullptr)
-      {
-        auto* utilityTerminalConfiguration = utilityElement->assetType()->terminalConfiguration();
-        const QList<UtilityTerminal*> terminals = utilityTerminalConfiguration->terminals();
-        if (terminals.size() > 1)
-        {
-          // The user can select between multiple terminals, but by default the first one is selected
-          utilityElement->setTerminal(terminals.first());
-        }
-      }
-
-      auto* graphic = new Graphic(geometry, utilityElement);
-      graphic->attributes()->insertAttribute("GlobalId", utilityElement->globalId());
-      graphic->setSymbol(locations.marker);
-      auto* featureTable = identifiedFeature->featureTable();
-      auto* featureLayer = featureTable ? dynamic_cast<FeatureLayer*>(featureTable->layer()) : nullptr;
-      auto* renderer = featureLayer ? featureLayer->renderer() : nullptr;
-      auto* symbol = renderer ? renderer->symbol(identifiedFeature) : nullptr;
-
-      locations.overlay->graphics()->append(graphic);
-      const auto extent = !symbol && featureLayer ? featureLayer->fullExtent() : graphic->geometry().extent();
-      locations.model->addLocation(utilityElement, graphic, symbol, extent, identifiedFeature);
-      return SelectionResult::Added;
+      utilityElement->deleteLater();
+      return SelectionResult::Duplicate;
     }
-    utilityElement->deleteLater();
-    return SelectionResult::Duplicate;
+
+    const auto sourceType = utilityElement->networkSource()->sourceType();
+    if (sourceType == UtilityNetworkSourceType::Edge && geometry.geometryType() == GeometryType::Polyline)
+    {
+      geometry = positionOnEdge(geometry_cast<Polyline>(geometry), mapPoint, utilityElement);
+    }
+    else if (sourceType == UtilityNetworkSourceType::Junction && utilityElement->assetType()->terminalConfiguration() != nullptr)
+    {
+      const QList<UtilityTerminal*> terminals = utilityElement->assetType()->terminalConfiguration()->terminals();
+      if (terminals.size() > 1)
+      {
+        utilityElement->setTerminal(terminals.first());
+      }
+    }
+
+    auto* graphic = new Graphic(geometry, utilityElement);
+    graphic->attributes()->insertAttribute("GlobalId", utilityElement->globalId());
+    graphic->setSymbol(locations.marker);
+    auto* featureTable = identifiedFeature->featureTable();
+    auto* featureLayer = featureTable ? dynamic_cast<FeatureLayer*>(featureTable->layer()) : nullptr;
+    auto* renderer = featureLayer ? featureLayer->renderer() : nullptr;
+    auto* symbol = renderer ? renderer->symbol(identifiedFeature) : nullptr;
+
+    locations.overlay->graphics()->append(graphic);
+    const auto extent = !symbol && featureLayer ? featureLayer->fullExtent() : graphic->geometry().extent();
+    locations.model->addLocation(utilityElement, graphic, symbol, extent, identifiedFeature);
+    return SelectionResult::Added;
   }
 
   UtilityNetworkTraceController::TraceLocations::TraceLocations(UtilityNetworkTraceLocationsModel* locationsModel,
@@ -851,12 +903,51 @@ namespace Esri::ArcGISRuntime::Toolkit
     model->clear();
   }
 
+  void UtilityNetworkTraceController::addBarrier(ArcGISFeature* feature, const Point& mapPoint, bool useAsFilterBarrier)
+  {
+    if (addTraceLocation(m_barriers, feature, mapPoint) != SelectionResult::Added)
+    {
+      return;
+    }
+    if (useAsFilterBarrier)
+    {
+      auto* model = m_barriers.model;
+      model->setData(model->index(model->size() - 1), true, UtilityNetworkTraceBarriersModel::UseAsFilterBarrierRole);
+    }
+    emit barriersChanged();
+  }
+
+  void UtilityNetworkTraceController::removeBarrier(int index)
+  {
+    if (!m_barriers.removeAt(index))
+    {
+      return;
+    }
+    emit barriersChanged();
+  }
+
+  void UtilityNetworkTraceController::removeAllBarriers()
+  {
+    if (m_barriers.model->size() == 0)
+    {
+      return;
+    }
+    m_barriers.clear();
+    emit barriersChanged();
+  }
+
+  void UtilityNetworkTraceController::zoomToBarrier(int index)
+  {
+    zoomToTraceLocation(m_barriers, index);
+  }
+
   void UtilityNetworkTraceController::removeStartingPoint(int index)
   {
-    if (m_startingPoints.removeAt(index))
+    if (!m_startingPoints.removeAt(index))
     {
-      emit startingPointsChanged();
+      return;
     }
+    emit startingPointsChanged();
   }
 
   void UtilityNetworkTraceController::zoomToStartingPoint(int index)
@@ -866,17 +957,15 @@ namespace Esri::ArcGISRuntime::Toolkit
 
   void UtilityNetworkTraceController::zoomToTraceLocation(const TraceLocations& locations, int index)
   {
-    if (index < 0 || index >= locations.model->size())
+    auto* mapView = qobject_cast<MapViewToolkit*>(m_geoView);
+    if (!mapView || index < 0 || index >= locations.model->size())
     {
       return;
     }
-    if (auto* mapView = qobject_cast<MapViewToolkit*>(m_geoView))
-    {
-      const Viewpoint currVP = mapView->currentViewpoint(ViewpointType::CenterAndScale);
-      const Viewpoint newViewPoint(locations.model->pointAt(index), currVP.targetScale());
-      auto future = mapView->setViewpointAsync(newViewPoint, 1.0);
-      Q_UNUSED(future)
-    }
+    const Viewpoint currVP = mapView->currentViewpoint(ViewpointType::CenterAndScale);
+    const Viewpoint newViewPoint(locations.model->pointAt(index), currVP.targetScale());
+    auto future = mapView->setViewpointAsync(newViewPoint, 1.0);
+    Q_UNUSED(future)
   }
 
   bool UtilityNetworkTraceController::hasTraceExtent() const
@@ -1213,84 +1302,80 @@ namespace Esri::ArcGISRuntime::Toolkit
   void UtilityNetworkTraceController::setupUtilityNetworks()
   {
     auto* const mapView = qobject_cast<MapViewToolkit*>(m_geoView);
-    // first check if there's a map
-    if (mapView->map() != nullptr)
+    if (!mapView)
     {
-      connect(mapView->map(), &Map::doneLoading, this, [this, mapView]()
-      {
-        const auto& map = mapView->map();
-
-        if (!map->utilityNetworks()->isEmpty())
-        {
-          // TODO append all UNs into a list and allow the user to select which one to load
-          // User can load any of them during the app's lifetime.
-          // Load the first one by default.
-          setSelectedUtilityNetwork(map->utilityNetworks()->at(0));
-
-          for (auto* const un : std::as_const(*map->utilityNetworks()))
-          {
-            if (un->loadStatus() == LoadStatus::NotLoaded)
-            {
-              //single shot connection
-              auto* const connection = new QMetaObject::Connection;
-              QT_WARNING_PUSH
-              QT_WARNING_DISABLE_MSVC(4573)
-              *connection = connect(un, &UtilityNetwork::doneLoading, this, [connection](const Error& e)
-              {
-                if (!e.isEmpty())
-                {
-                  qDebug() << "Utility Network done loading with error:" << e.message() << e.additionalMessage();
-                  return;
-                }
-                // append UN with explicit loading
-                QObject::disconnect(*connection);
-                delete connection;
-              });
-              QT_WARNING_POP
-              un->load();
-            }
-          }
-        }
-        else
-        {
-          qDebug() << "There are no Utility Networks associated with the ArcGIS Map attached "
-                   << "to the MapView. Utility Network Trace will not be displayed. Call "
-                   << "UtilityNetworkTrace.refresh() after updating the ArcGIS Map to try again.";
-        }
-      });
-
-      if (mapView->map()->loadStatus() != LoadStatus::Loaded)
-      {
-        // load the map if it is not already loaded
-        mapView->map()->load();
-      }
+      return;
     }
-    else
+    auto* map = mapView->map();
+    if (!map)
     {
       qDebug() << "There is no ArcGIS Map attached to the MapView. Utility Network Trace will not be"
                << " displayed. Call UtilityNetworkTrace.refresh() after updating the ArcGIS Map to try again.";
+      return;
+    }
+
+    connect(map, &Map::doneLoading, this, [this, mapView, map]()
+    {
+      if (m_geoView != mapView || mapView->map() != map)
+      {
+        return;
+      }
+      if (map->utilityNetworks()->isEmpty())
+      {
+        qDebug() << "There are no Utility Networks associated with the ArcGIS Map attached "
+                 << "to the MapView. Utility Network Trace will not be displayed. Call "
+                 << "UtilityNetworkTrace.refresh() after updating the ArcGIS Map to try again.";
+        return;
+      }
+      // TODO append all UNs into a list and allow the user to select which one to load
+      // User can load any of them during the app's lifetime.
+      // Load the first one by default.
+      setSelectedUtilityNetwork(map->utilityNetworks()->at(0));
+
+      for (auto* const un : std::as_const(*map->utilityNetworks()))
+      {
+        if (un->loadStatus() != LoadStatus::NotLoaded)
+        {
+          continue;
+        }
+        //single shot connection
+        auto* const connection = new QMetaObject::Connection;
+        QT_WARNING_PUSH
+        QT_WARNING_DISABLE_MSVC(4573)
+        *connection = connect(un, &UtilityNetwork::doneLoading, this, [connection](const Error& e)
+        {
+          if (!e.isEmpty())
+          {
+            qDebug() << "Utility Network done loading with error:" << e.message() << e.additionalMessage();
+            return;
+          }
+          // append UN with explicit loading
+          QObject::disconnect(*connection);
+          delete connection;
+        });
+        QT_WARNING_POP
+        un->load();
+      }
+    });
+
+    if (map->loadStatus() != LoadStatus::Loaded)
+    {
+      map->load();
     }
   }
 
   void UtilityNetworkTraceController::applyStartingPointWarnings()
   {
-    if (selectedTraceConfiguration() != nullptr)
-    {
-      auto minimumStartingLocations = selectedTraceConfiguration()->minimumStartingLocations();
-      auto minimum = 1;
-      if (minimumStartingLocations == UtilityMinimumStartingLocations::Many)
-      {
-        minimum = 2;
-      }
-
-      setIsInsufficientStartingPoints(m_startingPoints.model->size() < minimum);
-      setIsAboveMinimumStartingPoint(m_startingPoints.model->size() > minimum);
-    }
-    else
+    if (!selectedTraceConfiguration())
     {
       setIsInsufficientStartingPoints(false);
       setIsAboveMinimumStartingPoint(false);
+      return;
     }
+
+    const int minimum = selectedTraceConfiguration()->minimumStartingLocations() == UtilityMinimumStartingLocations::Many ? 2 : 1;
+    setIsInsufficientStartingPoints(m_startingPoints.model->size() < minimum);
+    setIsAboveMinimumStartingPoint(m_startingPoints.model->size() > minimum);
   }
 
   void UtilityNetworkTraceController::handleArcGISAuthenticationChallenge(ArcGISAuthenticationChallenge* challenge)
