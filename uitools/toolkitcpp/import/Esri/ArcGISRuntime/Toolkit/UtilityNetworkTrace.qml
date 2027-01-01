@@ -33,8 +33,7 @@ import QtQuick.Layouts
 
  The UI includes a TabBar with one tab for configuring a new trace and another Tab for displaying results.
 
- The new trace Tab includes a custom UtilityNetworkTraceStartingPointsModel for displaying the different
- properties of starting points in the UI.
+ The new trace tab lists starting points and barriers separately. Each barrier can be used as a filter barrier.
 
  The results tab shows trace status, warnings, element counts by asset group, and function results.
  Trace features and geometries are displayed on the map.
@@ -50,7 +49,32 @@ Pane {
     /*!
       \internal
     */
-    property var controller: UtilityNetworkTraceController { }
+    property var controller: UtilityNetworkTraceController { id: traceController }
+
+    readonly property bool selectingLocation: controller.isAddingStartingPointEnabled || controller.isAddingBarrierEnabled
+
+    /*!
+        \qmlproperty Symbol UtilityNetworkTrace::barrierSymbol
+        The symbol for existing and new barriers. Set to null to restore the default red X.
+    */
+    property alias barrierSymbol: traceController.barrierSymbol
+
+    /*!
+        \qmlmethod void UtilityNetworkTrace::addBarrier(var feature, var mapPoint, bool useAsFilterBarrier)
+        Adds a barrier for \a feature at the optional \a mapPoint. Set \a useAsFilterBarrier
+        to true to apply it during the second trace pass. Duplicate barriers are ignored.
+    */
+    function addBarrier(feature, mapPoint, useAsFilterBarrier = false) {
+        if (mapPoint !== undefined && mapPoint !== null) {
+            controller.addBarrier(feature, mapPoint, useAsFilterBarrier)
+            return
+        }
+
+        const row = barrierSection.locations.count
+        controller.addBarrier(feature)
+        if (useAsFilterBarrier && barrierSection.locations.count > row)
+            barrierSection.locations.itemAt(row).markAsFilterBarrier()
+    }
 
     /*!
        \qmlproperty GeoView geoView
@@ -58,14 +82,37 @@ Pane {
      */
     property var geoView;
 
-        /*!
-             \qmlproperty bool autoZoomToTraceResults
-             \brief Whether the map automatically zooms to spatial trace results. Defaults to \c true.
-         */
-        property bool autoZoomToTraceResults: true
+    /*!
+        \qmlmethod void UtilityNetworkTrace::loadAsync(var visibleTraceNames)
+        Reloads the selected network's available trace configurations, matching
+        \a visibleTraceNames by name, ignoring case. Pass null or an empty list
+        to show all available configurations. Web maps retain their configured subset.
+
+        Listen to \l traceConfigurationsLoaded for completion or errors.
+    */
+    function loadAsync(visibleTraceNames) {
+        controller.loadAsync(visibleTraceNames ?? [])
+    }
+
+    /*!
+        \qmlsignal UtilityNetworkTrace::traceConfigurationsLoaded(string errorMessage)
+        Emitted when automatic or explicit loading finishes. The \a errorMessage
+        is empty on success, including when no names match. A new load cancels
+        any pending load and reports its cancellation through this signal.
+    */
+    signal traceConfigurationsLoaded(string errorMessage)
+
+    /*!
+         \qmlproperty bool autoZoomToTraceResults
+         \brief Whether the map automatically zooms to spatial trace results. Defaults to \c true.
+     */
+    property bool autoZoomToTraceResults: true
 
     Connections {
         target: controller
+        function onTraceConfigurationsLoaded(errorMessage) {
+            utilityNetworkTrace.traceConfigurationsLoaded(errorMessage)
+        }
         function onTraceExtentChanged() {
             if (utilityNetworkTrace.autoZoomToTraceResults && controller.hasTraceExtent)
                 controller.zoomToResults()
@@ -99,7 +146,7 @@ Pane {
         Accessible.ignored: true
     }
 
-    component StartingPointPane: Pane {
+    component LocationPane: Pane {
         property var detailsPopup: null
     }
 
@@ -130,7 +177,7 @@ Pane {
             id: bar
 
             Layout.fillWidth: true
-            enabled: !controller.isTraceInProgress && !controller.isAddingStartingPointEnabled
+            enabled: !controller.isTraceInProgress && !utilityNetworkTrace.selectingLocation
 
             TabButton {
                 text: qsTr("New Trace")
@@ -167,6 +214,7 @@ Pane {
                     ColumnLayout {
                         id: gridLayoutTrace
                         property int inspectedIndex: -1
+                        property Repeater inspectedList: null
                         property real listPosition: 0
                         onInspectedIndexChanged: {
                             if (inspectedIndex >= 0)
@@ -197,235 +245,270 @@ Pane {
                             }
                         }
 
-                        RowLayout {
+                        LocationSection { barriers: false }
+                        LocationSection { id: barrierSection; barriers: true }
+
+                        component LocationSection: ColumnLayout {
+                            id: section
+                            required property bool barriers
+                            property alias locations: locationList
+                            readonly property bool adding: barriers ? controller.isAddingBarrierEnabled : controller.isAddingStartingPointEnabled
+                            readonly property bool identifying: barriers ? controller.isAddingBarrierInProgress : controller.isAddingStartingPointInProgress
+                            readonly property string warning: barriers ? controller.barrierWarning : controller.startingPointWarning
                             Layout.fillWidth: true
-                            Label {
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                text: gridLayoutTrace.inspectedIndex < 0 ? qsTr("Starting Points") : qsTr("Asset Details")
-                            }
+                            Layout.minimumWidth: 0
+                            visible: gridLayoutTrace.inspectedIndex < 0 || gridLayoutTrace.inspectedList === locationList
+                            enabled: !utilityNetworkTrace.selectingLocation || adding
+
                             RowLayout {
-                                visible: gridLayoutTrace.inspectedIndex >= 0 && startPointList.count > 1
-                                PointActionButton {
-                                    icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/chevron-left.svg"
-                                    Accessible.name: qsTr("Previous asset")
-                                    onClicked: gridLayoutTrace.inspectedIndex = (gridLayoutTrace.inspectedIndex + startPointList.count - 1) % startPointList.count
-                                }
+                                Layout.fillWidth: true
                                 Label {
-                                    text: qsTr("%1/%2").arg(gridLayoutTrace.inspectedIndex + 1).arg(startPointList.count)
-                                    Accessible.name: qsTr("Starting point %1 of %2").arg(gridLayoutTrace.inspectedIndex + 1).arg(startPointList.count)
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: gridLayoutTrace.inspectedIndex >= 0 ? qsTr("Asset Details") : section.barriers ? qsTr("Barriers") : qsTr("Starting Points")
+                                }
+                                RowLayout {
+                                    visible: gridLayoutTrace.inspectedIndex >= 0 && locationList.count > 1
+                                    PointActionButton {
+                                        icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/chevron-left.svg"
+                                        Accessible.name: qsTr("Previous asset")
+                                        onClicked: gridLayoutTrace.inspectedIndex = (gridLayoutTrace.inspectedIndex + locationList.count - 1) % locationList.count
+                                    }
+                                    Label {
+                                        text: qsTr("%1/%2").arg(gridLayoutTrace.inspectedIndex + 1).arg(locationList.count)
+                                        Accessible.name: (section.barriers ? qsTr("Barrier %1 of %2") : qsTr("Starting point %1 of %2")).arg(gridLayoutTrace.inspectedIndex + 1).arg(locationList.count)
+                                    }
+                                    PointActionButton {
+                                        icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/chevron-left.svg"
+                                        contentItem.rotation: 180
+                                        Accessible.name: qsTr("Next asset")
+                                        onClicked: gridLayoutTrace.inspectedIndex = (gridLayoutTrace.inspectedIndex + 1) % locationList.count
+                                    }
                                 }
                                 PointActionButton {
-                                    icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/chevron-left.svg"
-                                    contentItem.rotation: 180
-                                    Accessible.name: qsTr("Next asset")
-                                    onClicked: gridLayoutTrace.inspectedIndex = (gridLayoutTrace.inspectedIndex + 1) % startPointList.count
-                                }
-                            }
-                            PointActionButton {
-                                id: closeDetailsButton
-                                property Item focusReturnTarget: null
-                                visible: gridLayoutTrace.inspectedIndex >= 0
-                                icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/x.svg"
-                                Accessible.name: qsTr("Close asset details")
-                                onClicked: {
-                                    gridLayoutTrace.inspectedIndex = -1
-                                    if (focusReturnTarget)
-                                        focusReturnTarget.forceActiveFocus(Qt.ShortcutFocusReason)
-                                    focusReturnTarget = null
-                                }
-                                Shortcut {
-                                    sequence: "Esc"
-                                    enabled: closeDetailsButton.visible && closeDetailsButton.enabled
-                                    onActivated: closeDetailsButton.clicked()
-                                }
-                            }
-                        }
-
-                        GridLayout {
-                            visible: gridLayoutTrace.inspectedIndex < 0
-                            Layout.fillWidth: true
-                            uniformCellWidths: true
-                            columnSpacing: 6
-                            columns: removeAllButton.visible && width >= 2 * Math.ceil(Math.max(removeAllButton.implicitWidth, selectStartingPointButton.implicitWidth)) + columnSpacing ? 2 : 1
-
-                            TraceIconButton {
-                                id: removeAllButton
-                                icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/trash.svg"
-                                text: qsTr("Remove All")
-                                flat: true
-                                Layout.fillWidth: true
-                                onClicked: controller.removeAllStartingPoints()
-                                visible: startPointList.count > 0 && !controller.isAddingStartingPointEnabled
-
-                                Binding {
-                                    target: removeAllButton
-                                    property: "textColor"
-                                    value: removeAllButton.color ?? removeAllButton.palette.buttonText
-                                    when: "textColor" in removeAllButton
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    color: "transparent"
-                                    border.color: removeAllButton.icon.color
-                                }
-                            }
-
-                            TraceIconButton {
-                                id: selectStartingPointButton
-                                highlighted: true
-                                icon.color: this.textColor ?? palette.highlightedText
-                                icon.source: controller.isAddingStartingPointEnabled ? "" : "qrc:/Esri/ArcGISRuntime/Toolkit/plus-circle.svg"
-                                text: controller.isAddingStartingPointEnabled ? qsTr("Cancel") : qsTr("Add Starting Point")
-                                Layout.fillWidth: true
-                                onClicked: controller.isAddingStartingPointEnabled = !controller.isAddingStartingPointEnabled
-                            }
-                        }
-
-                        BusyIndicator {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.minimumWidth: implicitWidth
-                            Layout.minimumHeight: implicitHeight
-                            running: controller.isAddingStartingPointInProgress
-                            visible: running
-                            Accessible.name: qsTr("Identifying starting points\u2026")
-                        }
-
-                        RowLayout {
-                            visible: controller.isAddingStartingPointEnabled && !controller.isAddingStartingPointInProgress
-                            Layout.fillWidth: true
-
-                            StatusIcon {
-                                visible: controller.startingPointWarning.length > 0
-                                iconSize: 24
-                                color: selectionMessage.color
-                            }
-
-                            Label {
-                                id: selectionMessage
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                  text: controller.startingPointWarning || qsTr("Select a starting point on the map.")
-                            }
-                        }
-
-                        Repeater {
-                            id: startPointList
-                            model: controller.startingPoints
-                            onItemRemoved: index => {
-                                if (gridLayoutTrace.inspectedIndex === index)
-                                    gridLayoutTrace.inspectedIndex = -1
-                                else if (gridLayoutTrace.inspectedIndex > index)
-                                    --gridLayoutTrace.inspectedIndex
-                            }
-                            delegate: StartingPointPane {
-                                id: pointPane
-                                enabled: !controller.isAddingStartingPointEnabled
-                                detailsPopup: assetPopup
-                                readonly property bool inspecting: gridLayoutTrace.inspectedIndex === index
-                                bottomPadding: inspecting ? 0 : padding
-                                visible: gridLayoutTrace.inspectedIndex < 0 || inspecting
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-
-                                ColumnLayout {
-                                    width: pointPane.availableWidth
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 1
-                                        Image {
-                                            Layout.preferredWidth: 32
-                                            Layout.preferredHeight: 32
-                                            Layout.rightMargin: 6
-                                            source: featureSwatch
-                                            visible: status === Image.Ready
-                                            fillMode: Image.PreserveAspectFit
-                                            mipmap: true
-                                            layer.enabled: visible
-                                            layer.effect: MultiEffect {
-                                                brightness: 1.0
-                                                colorization: 1.0
-                                                colorizationColor: sourceLabel.color
-                                            }
-                                            Accessible.ignored: true
-                                        }
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-
-                                            Label {
-                                                id: sourceLabel
-                                                Layout.fillWidth: true
-                                                wrapMode: Text.Wrap
-                                                text: sourceName
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                            Label {
-                                                Layout.fillWidth: true
-                                                wrapMode: Text.Wrap
-                                                text: groupName
-                                                horizontalAlignment: Text.AlignLeft
-                                            }
-                                        }
-                                        PointActionButton {
-                                            visible: !pointPane.inspecting
-                                            icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/zoom-to-object.svg"
-                                            Accessible.name: qsTr("Zoom to starting point")
-                                            onClicked: controller.zoomToStartingPoint(index)
-                                        }
-                                        PointActionButton {
-                                            id: detailsButton
-                                            visible: !pointPane.inspecting
-                                            icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/information.svg"
-                                            Accessible.name: qsTr("View asset details")
-                                            enabled: !!assetPopup
-                                            onClicked: {
-                                                closeDetailsButton.focusReturnTarget = visualFocus ? detailsButton : null
-                                                gridLayoutTrace.listPosition = traceScroll.contentItem.contentY
-                                                gridLayoutTrace.inspectedIndex = index
-                                                if (closeDetailsButton.focusReturnTarget)
-                                                    closeDetailsButton.forceActiveFocus(Qt.TabFocusReason)
-                                            }
-                                        }
-                                        PointActionButton {
-                                            visible: !pointPane.inspecting
-                                            icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/trash.svg"
-                                            Accessible.name: qsTr("Remove starting point")
-                                            onClicked: controller.removeStartingPoint(index)
-                                        }
+                                    id: closeDetailsButton
+                                    property Item focusReturnTarget: null
+                                    visible: gridLayoutTrace.inspectedIndex >= 0
+                                    icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/x.svg"
+                                    Accessible.name: qsTr("Close asset details")
+                                    onClicked: {
+                                        gridLayoutTrace.inspectedIndex = -1
+                                        if (focusReturnTarget)
+                                            focusReturnTarget.forceActiveFocus(Qt.ShortcutFocusReason)
+                                        focusReturnTarget = null
                                     }
-                                    RowLayout {
-                                        spacing: 4
-                                        Layout.fillWidth: true
+                                    Shortcut {
+                                        sequence: "Esc"
+                                        enabled: closeDetailsButton.visible && closeDetailsButton.enabled
+                                        onActivated: closeDetailsButton.clicked()
+                                    }
+                                }
+                            }
 
-                                        ComboBox {
-                                            Layout.fillWidth: true
-                                            padding: 0
-                                            visible: hasMultipleTerminals
-                                            model: multipleTerminalNames
-                                            currentIndex: selectedTerminalIndex
-                                            onActivated: index => selectedTerminalIndex = index
-                                        }
+                            GridLayout {
+                                visible: gridLayoutTrace.inspectedIndex < 0
+                                Layout.fillWidth: true
+                                uniformCellWidths: true
+                                columnSpacing: 6
+                                columns: removeAllButton.visible && width >= 2 * Math.ceil(Math.max(removeAllButton.implicitWidth, addLocationButton.implicitWidth)) + columnSpacing ? 2 : 1
 
-                                        Slider {
-                                            id: slider
-                                            Layout.fillWidth: true
-                                            padding: 0
-                                            stepSize: 0.01
-                                            snapMode: Slider.SnapAlways
-                                            from: 0.0
-                                            to: 1.0
-                                            visible: hasFractionAlongEdge
-                                            value: fractionAlongEdge
-                                            onMoved: fractionAlongEdge = value
-                                        }
-                                        Label {
-                                            text: slider.value.toFixed(2)
-                                            visible: hasFractionAlongEdge
-                                        }
+                                TraceIconButton {
+                                    id: removeAllButton
+                                    icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/trash.svg"
+                                    text: qsTr("Remove All")
+                                    flat: true
+                                    Layout.fillWidth: true
+                                    Accessible.name: section.barriers ? qsTr("Remove All Barriers") : qsTr("Remove All Starting Points")
+                                    onClicked: section.barriers ? controller.removeAllBarriers() : controller.removeAllStartingPoints()
+                                    visible: locationList.count > 0 && !section.adding
+
+                                    Binding {
+                                        target: removeAllButton
+                                        property: "textColor"
+                                        value: removeAllButton.color ?? removeAllButton.palette.buttonText
+                                        when: "textColor" in removeAllButton
                                     }
 
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        color: "transparent"
+                                        border.color: removeAllButton.icon.color
+                                    }
+                                }
+
+                                TraceIconButton {
+                                    id: addLocationButton
+                                    highlighted: true
+                                    icon.color: this.textColor ?? palette.highlightedText
+                                    icon.source: section.adding ? "" : "qrc:/Esri/ArcGISRuntime/Toolkit/plus-circle.svg"
+                                    text: section.adding ? qsTr("Cancel") : section.barriers ? qsTr("Add Barrier") : qsTr("Add Starting Point")
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        if (section.barriers)
+                                            controller.isAddingBarrierEnabled = !section.adding
+                                        else
+                                            controller.isAddingStartingPointEnabled = !section.adding
+                                    }
+                                }
+                            }
+
+                            BusyIndicator {
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.minimumWidth: implicitWidth
+                                Layout.minimumHeight: implicitHeight
+                                running: section.identifying
+                                visible: running
+                                Accessible.name: section.barriers ? qsTr("Identifying barriers\u2026") : qsTr("Identifying starting points\u2026")
+                            }
+
+                            RowLayout {
+                                visible: section.adding && !section.identifying
+                                Layout.fillWidth: true
+
+                                StatusIcon {
+                                    visible: section.warning.length > 0
+                                    iconSize: 24
+                                    color: selectionMessage.color
+                                }
+
+                                Label {
+                                    id: selectionMessage
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: section.warning || (section.barriers ? qsTr("Select a barrier on the map.") : qsTr("Select a starting point on the map."))
+                                }
+                            }
+
+                            Repeater {
+                                id: locationList
+                                model: section.barriers ? controller.barriers : controller.startingPoints
+                                onItemRemoved: index => {
+                                    if (gridLayoutTrace.inspectedList !== locationList)
+                                        return
+                                    if (gridLayoutTrace.inspectedIndex === index)
+                                        gridLayoutTrace.inspectedIndex = -1
+                                    else if (gridLayoutTrace.inspectedIndex > index)
+                                        --gridLayoutTrace.inspectedIndex
+                                }
+                                delegate: LocationPane {
+                                    id: pointPane
+                                    function markAsFilterBarrier() {
+                                        model.useAsFilterBarrier = true
+                                    }
+                                    enabled: !section.adding
+                                    detailsPopup: assetPopup
+                                    readonly property bool inspecting: gridLayoutTrace.inspectedIndex === index
+                                    bottomPadding: inspecting ? 0 : padding
+                                    visible: gridLayoutTrace.inspectedIndex < 0 || inspecting
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+
+                                    ColumnLayout {
+                                        width: pointPane.availableWidth
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 1
+                                            Image {
+                                                Layout.preferredWidth: 32
+                                                Layout.preferredHeight: 32
+                                                Layout.rightMargin: 6
+                                                source: featureSwatch
+                                                visible: status === Image.Ready
+                                                fillMode: Image.PreserveAspectFit
+                                                mipmap: true
+                                                layer.enabled: visible
+                                                layer.effect: MultiEffect {
+                                                    brightness: 1.0
+                                                    colorization: 1.0
+                                                    colorizationColor: sourceLabel.color
+                                                }
+                                                Accessible.ignored: true
+                                            }
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+
+                                                Label {
+                                                    id: sourceLabel
+                                                    Layout.fillWidth: true
+                                                    wrapMode: Text.Wrap
+                                                    text: sourceName
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                                Label {
+                                                    Layout.fillWidth: true
+                                                    wrapMode: Text.Wrap
+                                                    text: groupName
+                                                    horizontalAlignment: Text.AlignLeft
+                                                }
+                                            }
+                                            PointActionButton {
+                                                visible: !pointPane.inspecting
+                                                icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/zoom-to-object.svg"
+                                                Accessible.name: section.barriers ? qsTr("Zoom to barrier") : qsTr("Zoom to starting point")
+                                                onClicked: section.barriers ? controller.zoomToBarrier(index) : controller.zoomToStartingPoint(index)
+                                            }
+                                            PointActionButton {
+                                                id: detailsButton
+                                                visible: !pointPane.inspecting
+                                                icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/information.svg"
+                                                Accessible.name: qsTr("View asset details")
+                                                enabled: !!assetPopup
+                                                onClicked: {
+                                                    closeDetailsButton.focusReturnTarget = visualFocus ? detailsButton : null
+                                                    gridLayoutTrace.listPosition = traceScroll.contentItem.contentY
+                                                    gridLayoutTrace.inspectedList = locationList
+                                                    gridLayoutTrace.inspectedIndex = index
+                                                    if (closeDetailsButton.focusReturnTarget)
+                                                        closeDetailsButton.forceActiveFocus(Qt.TabFocusReason)
+                                                }
+                                            }
+                                            PointActionButton {
+                                                visible: !pointPane.inspecting
+                                                icon.source: "qrc:/Esri/ArcGISRuntime/Toolkit/trash.svg"
+                                                Accessible.name: section.barriers ? qsTr("Remove barrier") : qsTr("Remove starting point")
+                                                onClicked: section.barriers ? controller.removeBarrier(index) : controller.removeStartingPoint(index)
+                                            }
+                                        }
+                                        RowLayout {
+                                            spacing: 4
+                                            Layout.fillWidth: true
+                                            visible: hasMultipleTerminals || hasFractionAlongEdge
+
+                                            ComboBox {
+                                                Layout.fillWidth: true
+                                                padding: 0
+                                                visible: hasMultipleTerminals
+                                                model: multipleTerminalNames
+                                                currentIndex: selectedTerminalIndex
+                                                onActivated: index => selectedTerminalIndex = index
+                                            }
+
+                                            Slider {
+                                                id: slider
+                                                Layout.fillWidth: true
+                                                padding: 0
+                                                stepSize: 0.01
+                                                snapMode: Slider.SnapAlways
+                                                from: 0.0
+                                                to: 1.0
+                                                visible: hasFractionAlongEdge
+                                                value: fractionAlongEdge
+                                                onMoved: fractionAlongEdge = value
+                                            }
+                                            Label {
+                                                text: slider.value.toFixed(2)
+                                                visible: hasFractionAlongEdge
+                                            }
+                                        }
+                                        CheckBox {
+                                            Layout.fillWidth: true
+                                            visible: section.barriers
+                                            text: qsTr("Use as filter barrier")
+                                            checked: section.barriers && model.useAsFilterBarrier
+                                            onToggled: model.useAsFilterBarrier = checked
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -440,7 +523,7 @@ Pane {
                     Layout.fillHeight: true
                     Layout.minimumHeight: 0
                     Layout.preferredHeight: 0
-                    popup: visible ? (startPointList.itemAt(gridLayoutTrace.inspectedIndex) as StartingPointPane)?.detailsPopup ?? null : null
+                    popup: visible ? (gridLayoutTrace.inspectedList?.itemAt(gridLayoutTrace.inspectedIndex) as LocationPane)?.detailsPopup ?? null : null
                     closeCallback: null
                 }
             }
@@ -726,7 +809,8 @@ Pane {
                     bar.currentIndex = 1
                     controller.runTrace()
                 }
-                enabled: !controller.isInsufficientStartingPoints && !controller.isTraceInProgress && !controller.isAddingStartingPointEnabled
+                enabled: controller.traceConfigurationNames.length > 0 && !controller.isInsufficientStartingPoints
+                         && !controller.isTraceInProgress && !utilityNetworkTrace.selectingLocation
             }
         }
     }
